@@ -73,9 +73,6 @@ class _LoginScreenState extends State<LoginScreen> {
           stackTrace: stackTrace,
           module: 'Autenticación / Login',
           severity: 'error',
-          metadata: {
-            'email': _emailController.text.trim(),
-          },
         ),
       );
       if (mounted) {
@@ -300,6 +297,37 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          TextButton(
+                            onPressed: () => context.push('/privacy'),
+                            child: const Text(
+                              'Política de Privacidad y Uso de IA',
+                              style: TextStyle(
+                                color: AppTheme.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                          const Text(
+                            '•',
+                            style: TextStyle(color: AppTheme.onSurfaceVariant),
+                          ),
+                          TextButton(
+                            onPressed: () => context.push('/account-deletion'),
+                            child: const Text(
+                              'Eliminar Cuenta',
+                              style: TextStyle(
+                                color: AppTheme.onSurfaceVariant,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),

@@ -47,10 +47,10 @@ class AssistantRepository {
     final name = profile != null ? extractFirstName(profile.fullName) : 'Usuario';
     final greeting = '¡Hola, $name! 👋';
 
-    final text = '$greeting Soy Umby, tu asistente de soporte técnico y navegación en UMBRAL IMMUJER.\n\n'
+    final text = '$greeting Soy Umby, tu asistente de soporte técnico con Inteligencia Artificial (Google Gemini) y manual interactivo en UMBRAL IMMUJER.\n\n'
         'Actualmente te encuentras en el **${moduleContext.title}**.\n'
         '${moduleContext.description}\n\n'
-        'Cuento con diagnóstico inteligente, base de conocimiento y telemetría en tiempo real. Puedes preguntarme cualquier duda o seleccionar un tema rápido a continuación:';
+        'Aviso de IA: tus consultas y contexto operativo del módulo se procesan mediante Supabase e IA externa para orientarte paso a paso. Evita ingresar contraseñas o datos confidenciales. Puedes preguntarme cualquier duda o elegir un tema rápido:';
 
     return ChatMessage(
       id: 'welcome-${DateTime.now().millisecondsSinceEpoch}',
@@ -159,6 +159,13 @@ class AssistantRepository {
           final ticketId = (data['diagnostics'] is Map)
               ? data['diagnostics']['ticketGenerado'] as String?
               : null;
+          final modelName = data['model']?.toString() ?? '';
+          final aiUsed = data['aiUsed'] == true ||
+              (modelName.isNotEmpty && modelName != 'local-manual-fallback');
+          final aiProvider = data['aiProvider']?.toString() ??
+              (aiUsed
+                  ? 'Google Gemini (gemini-2.5-flash)'
+                  : 'Manual Interactivo Local (sin envío a IA externa)');
 
           return ChatMessage(
             id: 'res-${DateTime.now().millisecondsSinceEpoch}',
@@ -169,6 +176,8 @@ class AssistantRepository {
             ticketId: ticketId,
             isDiagnostic: ticketId != null ||
                 (data['diagnostics'] is Map && data['diagnostics']['systemAudit'] != null),
+            isAiGenerated: aiUsed,
+            aiProviderLabel: aiProvider,
           );
         }
       }
@@ -603,6 +612,8 @@ class AssistantRepository {
       isUser: false,
       timestamp: DateTime.now(),
       suggestions: nextSuggestions,
+      isAiGenerated: false,
+      aiProviderLabel: 'Manual Interactivo Local (sin envío a IA externa)',
     );
   }
 }

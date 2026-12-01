@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:umbral_immujer/features/legal/data/compliance_repository.dart';
+import 'package:umbral_immujer/features/legal/domain/legal_compliance_constants.dart';
 import 'package:umbral_immujer/src/core/services/app_update_service.dart';
 import 'package:umbral_immujer/src/core/utils/app_logger.dart';
 
@@ -383,7 +385,7 @@ class AuthRepository {
     return null;
   }
 
-  /// Registro de usuario con validación estricta y vinculación atómica
+  /// Registro de usuario con validación estricta, consentimiento legal y vinculación atómica
   Future<UserProfile> registerUser({
     required String email,
     required String password,
@@ -391,7 +393,14 @@ class AuthRepository {
     required String nombreCompleto,
     required String telefono,
     required UserRole role,
+    bool acceptedPrivacyPolicy = false,
   }) async {
+    if (!acceptedPrivacyPolicy) {
+      throw Exception(
+        'Debes leer y aceptar la Política de Privacidad y el uso de IA antes de registrarte.',
+      );
+    }
+
     final cleanCedula = cedula.trim().replaceAll(RegExp(r'[^0-9a-zA-Z]'), '');
     Object? rosterId;
 
@@ -426,8 +435,12 @@ class AuthRepository {
       throw Exception(passwordStrengthErr);
     }
 
+    final nowUtc = DateTime.now().toUtc();
+    final nowIso = nowUtc.toIso8601String();
+    const policyVersion = LegalComplianceConstants.currentPrivacyPolicyVersion;
+
     try {
-      // 1. Registro en Supabase Auth
+      // 1. Registro en Supabase Auth con constancia de aceptación legal e IA
       final response = await _supabase.auth.signUp(
         email: email.trim(),
         password: password,
@@ -436,6 +449,9 @@ class AuthRepository {
           'cedula': cleanCedula,
           'telefono': telefono.trim(),
           'rol': role.toDbString(),
+          'privacy_policy_version': policyVersion,
+          'privacy_accepted_at': nowIso,
+          'ai_consent_accepted_at': nowIso,
         },
       );
 
@@ -452,9 +468,27 @@ class AuthRepository {
         cedula: cleanCedula,
         telefono: telefono,
         role: role,
+        policyVersion: policyVersion,
+        acceptedAtIso: nowIso,
       );
 
-      // 3. Vinculación complementaria de resguardo
+      // 3. Registrar auditoría de consentimiento si la sesión quedó activa
+      if (_supabase.auth.currentSession != null) {
+        try {
+          await ComplianceRepository(_supabase).recordConsent(
+            policyVersion: policyVersion,
+            acceptAi: true,
+            source: 'register',
+          );
+        } catch (e) {
+          AppLogger.warning(
+            'Aviso al registrar consentimiento tras signUp: $e',
+            tag: 'AUTH_CONSENT',
+          );
+        }
+      }
+
+      // 4. Vinculación complementaria de resguardo
       await _linkAuxiliaryTables(
         userId: user.id,
         email: email,
@@ -463,7 +497,7 @@ class AuthRepository {
       );
 
       AppLogger.info(
-        'Usuario registrado exitosamente: ${user.id} ($email) con rol ${role.name}',
+        'Usuario registrado exitosamente: ${user.id} con rol ${role.name}',
         tag: 'AUTH_REGISTER',
       );
 
@@ -474,6 +508,9 @@ class AuthRepository {
         cedula: cleanCedula,
         telefono: telefono,
         role: role,
+        privacyPolicyVersion: policyVersion,
+        privacyAcceptedAt: nowUtc,
+        aiConsentAcceptedAt: nowUtc,
       );
     } on AuthException catch (e) {
       AppLogger.warning('Error de autenticación en signUp: ${e.message}', tag: 'AUTH_SIGNUP', error: e);
@@ -491,6 +528,8 @@ class AuthRepository {
     required String cedula,
     required String telefono,
     required UserRole role,
+    required String policyVersion,
+    required String acceptedAtIso,
   }) async {
     try {
       await _supabase.from('perfiles').update({
@@ -501,7 +540,10 @@ class AuthRepository {
         'correo': email.trim(),
         'email': email.trim(),
         'rol': role.toDbString(),
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'privacy_policy_version': policyVersion,
+        'privacy_accepted_at': acceptedAtIso,
+        'ai_consent_accepted_at': acceptedAtIso,
+        'updated_at': acceptedAtIso,
       }).eq('id', userId);
     } catch (e) {
       AppLogger.warning(
@@ -663,6 +705,13 @@ class AuthRepository {
         cedula: meta['cedula'] as String?,
         telefono: meta['telefono'] as String?,
         role: UserRole.fromString(meta['rol'] as String?),
+        privacyPolicyVersion: meta['privacy_policy_version'] as String?,
+        privacyAcceptedAt: DateTime.tryParse(
+          meta['privacy_accepted_at']?.toString() ?? '',
+        ),
+        aiConsentAcceptedAt: DateTime.tryParse(
+          meta['ai_consent_accepted_at']?.toString() ?? '',
+        ),
       );
     }
 

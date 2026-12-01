@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:umbral_immujer/features/assistant/data/assistant_repository.dart';
 import 'package:umbral_immujer/features/assistant/domain/assistant_models.dart';
 import 'package:umbral_immujer/features/assistant/presentation/screens/mia_chat_screen.dart';
+import 'package:umbral_immujer/features/legal/presentation/widgets/ai_transparency_dialog.dart';
 import 'package:umbral_immujer/src/core/theme/app_colors.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
@@ -66,7 +68,9 @@ class _MiaAssistantModalState extends State<MiaAssistantModal> {
     });
   }
 
-  void _startChat([String? initialPrompt]) {
+  Future<void> _startChat([String? initialPrompt]) async {
+    final accepted = await AiTransparencyDialog.ensureAccepted(context);
+    if (!accepted || !mounted) return;
     Navigator.of(context).pop();
     MiaChatScreen.open(
       context,
@@ -319,7 +323,7 @@ class _MiaAssistantModalState extends State<MiaAssistantModal> {
                         ),
                         const SizedBox(height: 12),
 
-                        // Descripción breve de ayuda
+                        // Descripción breve de ayuda y transparencia IA
                         Text(
                           _moduleContext.description,
                           style: GoogleFonts.plusJakartaSans(
@@ -328,7 +332,57 @@ class _MiaAssistantModalState extends State<MiaAssistantModal> {
                             color: textMuted,
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                              color: AppColors.primary.withValues(alpha: 0.25),
+                            ),
+                          ),
+                          child: Row(
+                            children: [
+                              const Icon(
+                                Symbols.smart_toy,
+                                size: 15,
+                                color: AppColors.primary,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Impulsado por Inteligencia Artificial (Google Gemini). Tus consultas y contexto técnico se procesan externamente.',
+                                  style: GoogleFonts.plusJakartaSans(
+                                    fontSize: 11,
+                                    color: textMuted,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: () => context.push('/privacy'),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Text(
+                                  'Privacidad',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 16),
 
                         // Preguntas frecuentes rápidas del módulo
                         Text(

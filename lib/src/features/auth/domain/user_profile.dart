@@ -69,6 +69,9 @@ class UserProfile {
   final UserRole role;
   final String? avatarUrl;
   final bool accesoActivo;
+  final String? privacyPolicyVersion;
+  final DateTime? privacyAcceptedAt;
+  final DateTime? aiConsentAcceptedAt;
 
   /// Alias de conveniencia para compatibilidad con esquemas de base de datos
   UserRole get rol => role;
@@ -90,9 +93,17 @@ class UserProfile {
     required this.role,
     this.avatarUrl,
     this.accesoActivo = true,
+    this.privacyPolicyVersion,
+    this.privacyAcceptedAt,
+    this.aiConsentAcceptedAt,
   });
 
   factory UserProfile.fromJson(Map<String, dynamic> json) {
+    DateTime? parseDate(dynamic raw) {
+      if (raw == null) return null;
+      return DateTime.tryParse(raw.toString());
+    }
+
     return UserProfile(
       id: json['id'] as String,
       email: (json['correo'] ?? json['email'] ?? '') as String,
@@ -102,6 +113,9 @@ class UserProfile {
       role: UserRole.fromString(json['rol'] as String?),
       avatarUrl: json['avatar_url'] as String?,
       accesoActivo: (json['acceso_activo'] as bool?) ?? true,
+      privacyPolicyVersion: json['privacy_policy_version'] as String?,
+      privacyAcceptedAt: parseDate(json['privacy_accepted_at']),
+      aiConsentAcceptedAt: parseDate(json['ai_consent_accepted_at']),
     );
   }
 
@@ -115,6 +129,9 @@ class UserProfile {
       'rol': role.toDbString(),
       'avatar_url': avatarUrl,
       'acceso_activo': accesoActivo,
+      'privacy_policy_version': privacyPolicyVersion,
+      'privacy_accepted_at': privacyAcceptedAt?.toUtc().toIso8601String(),
+      'ai_consent_accepted_at': aiConsentAcceptedAt?.toUtc().toIso8601String(),
     };
   }
 
@@ -126,6 +143,9 @@ class UserProfile {
     UserRole? role,
     String? avatarUrl,
     bool? accesoActivo,
+    String? privacyPolicyVersion,
+    DateTime? privacyAcceptedAt,
+    DateTime? aiConsentAcceptedAt,
   }) {
     return UserProfile(
       id: id,
@@ -136,6 +156,9 @@ class UserProfile {
       role: role ?? this.role,
       avatarUrl: avatarUrl ?? this.avatarUrl,
       accesoActivo: accesoActivo ?? this.accesoActivo,
+      privacyPolicyVersion: privacyPolicyVersion ?? this.privacyPolicyVersion,
+      privacyAcceptedAt: privacyAcceptedAt ?? this.privacyAcceptedAt,
+      aiConsentAcceptedAt: aiConsentAcceptedAt ?? this.aiConsentAcceptedAt,
     );
   }
 }

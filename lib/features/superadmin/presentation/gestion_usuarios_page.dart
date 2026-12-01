@@ -303,11 +303,24 @@ class _GestionUsuariosPageState extends State<GestionUsuariosPage> {
     if (confirmed == true && mounted) {
       final messenger = ScaffoldMessenger.of(context);
       try {
+        bool deletedViaEdge = false;
         try {
-          await _supabase.rpc('admin_delete_user', params: {'p_user_id': userId});
-        } catch (_) {
-          // Fallback directo a perfiles
-          await _supabase.from('perfiles').delete().eq('id', userId);
+          final res = await _supabase.functions.invoke(
+            'manage-operadores',
+            body: {'action': 'delete_user', 'user_id': userId},
+          );
+          if (res.status >= 200 && res.status < 300) {
+            deletedViaEdge = true;
+          }
+        } catch (_) {}
+
+        if (!deletedViaEdge) {
+          try {
+            await _supabase.rpc('admin_delete_user', params: {'p_user_id': userId});
+          } catch (_) {
+            // Fallback directo a perfiles
+            await _supabase.from('perfiles').delete().eq('id', userId);
+          }
         }
 
         if (mounted) {

@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:package_info_plus/package_info_plus.dart';
+import 'package:umbral_immujer/features/legal/presentation/widgets/delete_account_dialog.dart';
 import 'package:umbral_immujer/features/profile/data/profile_repository.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/services/app_update_service.dart';
@@ -246,6 +247,9 @@ class _ProfileModalState extends State<ProfileModal> {
         cedula: _cedulaCtrl.text,
         role: widget.profile.role,
         avatarUrl: avatarUrl,
+        privacyPolicyVersion: widget.profile.privacyPolicyVersion,
+        privacyAcceptedAt: widget.profile.privacyAcceptedAt,
+        aiConsentAcceptedAt: widget.profile.aiConsentAcceptedAt,
       );
 
       if (!mounted) return;
@@ -313,6 +317,24 @@ class _ProfileModalState extends State<ProfileModal> {
         Navigator.pop(context);
         context.go('/login');
       }
+    }
+  }
+
+  Future<void> _handleDeleteAccount() async {
+    final deleted = await DeleteAccountDialog.show(context);
+    if (deleted == true && mounted) {
+      final router = GoRouter.of(context);
+      final messenger = ScaffoldMessenger.of(context);
+      Navigator.pop(context);
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Tu cuenta y todos tus datos han sido eliminados permanentemente.',
+          ),
+          backgroundColor: AppTheme.successGreen,
+        ),
+      );
+      router.go('/login');
     }
   }
 
@@ -737,6 +759,68 @@ class _ProfileModalState extends State<ProfileModal> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 18),
+                Divider(
+                  color: isDark ? AppTheme.outlineVariant : const Color(0xFFE2E8F0),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'PRIVACIDAD Y DATOS',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: textMuted,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+                const SizedBox(height: 10),
+
+                OutlinedButton.icon(
+                  onPressed: _isSaving
+                      ? null
+                      : () {
+                          Navigator.pop(context);
+                          context.push('/privacy');
+                        },
+                  icon: const Icon(
+                    Symbols.policy,
+                    size: 18,
+                    color: AppTheme.primary,
+                  ),
+                  label: const Text(
+                    'Política de Privacidad, IA y Terceros',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: AppTheme.primary,
+                    ),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    side: BorderSide(color: AppTheme.primary.withValues(alpha: 0.45)),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+
+                const SizedBox(height: 10),
+
+                TextButton.icon(
+                  onPressed: _isSaving ? null : _handleDeleteAccount,
+                  icon: const Icon(
+                    Symbols.delete_forever,
+                    size: 18,
+                    color: AppTheme.errorRed,
+                  ),
+                  label: const Text(
+                    'Eliminar mi cuenta y datos',
+                    style: TextStyle(
+                      color: AppTheme.errorRed,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),

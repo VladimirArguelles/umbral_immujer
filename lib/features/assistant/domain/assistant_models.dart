@@ -11,6 +11,8 @@ class ChatMessage {
   final List<String> suggestions;
   final String? ticketId;
   final bool isDiagnostic;
+  final bool isAiGenerated;
+  final String? aiProviderLabel;
 
   const ChatMessage({
     required this.id,
@@ -20,6 +22,8 @@ class ChatMessage {
     this.suggestions = const [],
     this.ticketId,
     this.isDiagnostic = false,
+    this.isAiGenerated = false,
+    this.aiProviderLabel,
   });
 
   ChatMessage copyWith({
@@ -30,6 +34,8 @@ class ChatMessage {
     List<String>? suggestions,
     String? ticketId,
     bool? isDiagnostic,
+    bool? isAiGenerated,
+    String? aiProviderLabel,
   }) {
     return ChatMessage(
       id: id ?? this.id,
@@ -39,6 +45,8 @@ class ChatMessage {
       suggestions: suggestions ?? this.suggestions,
       ticketId: ticketId ?? this.ticketId,
       isDiagnostic: isDiagnostic ?? this.isDiagnostic,
+      isAiGenerated: isAiGenerated ?? this.isAiGenerated,
+      aiProviderLabel: aiProviderLabel ?? this.aiProviderLabel,
     );
   }
 }

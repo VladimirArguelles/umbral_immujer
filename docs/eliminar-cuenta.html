@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eliminación de Cuenta y Datos | UMBRAL - IMMUJER</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0F172A;
+      --card: #1E293B;
+      --inner: #0B0E15;
+      --primary: #8B5CF6;
+      --mint: #0BD984;
+      --danger: #DC2626;
+      --text: #FFFFFF;
+      --muted: #A1A1AA;
+      --border: #2B2D38;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+    }
+    .container {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px;
+      margin-bottom: 18px;
+    }
+    .badge {
+      display: inline-block;
+      background: rgba(220, 38, 38, 0.16);
+      color: #FCA5A5;
+      border: 1px solid rgba(220, 38, 38, 0.45);
+      border-radius: 999px;
+      padding: 4px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 10px;
+    }
+    h1 { margin: 0 0 8px; font-size: 25px; }
+    h2 { margin: 0 0 10px; font-size: 18px; color: var(--mint); }
+    p { margin: 0 0 12px; color: #E2E8F0; }
+    ol, ul { margin: 0 0 12px; padding-left: 20px; color: #CBD5E1; }
+    li { margin-bottom: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+    .btn {
+      display: inline-block;
+      padding: 11px 18px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+    }
+    .btn-primary { background: var(--primary); color: #000000; }
+    .btn-outline { border: 1px solid var(--border); color: var(--text); background: var(--inner); }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <section class="card">
+      <span class="badge">DERECHO AL BORRADO DE DATOS • UMBRAL - IMMUJER</span>
+      <h1>Solicitud y Autogestión de Eliminación de Cuenta y Datos</h1>
+      <p>Los usuarios de <strong>UMBRAL - IMMUJER</strong> pueden eliminar de forma permanente su cuenta y toda su información personal directamente desde la aplicación móvil o la versión web.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="./">Abrir UMBRAL Web para eliminar mi cuenta</a>
+        <a class="btn btn-outline" href="./privacidad.html">Leer Política de Privacidad</a>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Opción 1: Eliminación Inmediata (Desde la App o Portal Web)</h2>
+      <ol>
+        <li>Inicia sesión en <strong>UMBRAL - IMMUJER</strong> (en Android o en la versión web).</li>
+        <li>Toca tu avatar circular en la esquina superior derecha para abrir <strong>Mi Perfil</strong>.</li>
+        <li>Desplázate hasta el bloque <strong>Privacidad y Datos</strong> y pulsa <strong>Eliminar mi cuenta y datos</strong>.</li>
+        <li>Marca la casilla de confirmación, escribe <code>ELIMINAR</code> y confirma la operación.</li>
+      </ol>
+      <p>El proceso es inmediato e irreversible y cierra automáticamente tu sesión en el dispositivo.</p>
+    </section>
+
+    <section class="card">
+      <h2>Opción 2: Si ya desinstalaste la aplicación o no puedes acceder</h2>
+      <p>Puedes ingresar desde cualquier navegador al portal web oficial de UMBRAL - IMMUJER, iniciar sesión con tu correo y contraseña y ejecutar el paso anterior, o solicitar la baja definitiva de tus registros directamente ante la <strong>Coordinación / Super Administración del Instituto Municipal de la Mujer (IMMUJER)</strong>.</p>
+    </section>
+
+    <section class="card">
+      <h2>Datos que se Eliminan Efectivamente</h2>
+      <ul>
+        <li>Credencial de autenticación y sesiones activas.</li>
+        <li>Perfil de usuario, nombre, cédula, teléfono, correo y token FCM.</li>
+        <li>Registros vinculados de alumno o docente, inscripciones, asistencias y justificativos médicos/personales.</li>
+        <li>Respuestas de encuestas y comprobantes de Pago Móvil.</li>
+        <li>Archivos físicos en Supabase Storage (foto de avatar, comprobantes y justificativos).</li>
+        <li>Historial de consultas del asistente Umby, tickets de soporte, notificaciones vinculadas, trazas de error, consentimientos y caché local del dispositivo.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

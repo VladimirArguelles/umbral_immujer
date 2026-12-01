@@ -401,13 +401,20 @@ serve(async (req: Request) => {
       console.warn("[Umby] Error al guardar auditoría en assistant_logs:", auditErr);
     }
 
-    // 5. Respuesta JSON estructurada hacia Flutter
+    // 5. Respuesta JSON estructurada hacia Flutter (con transparencia explícita sobre el proveedor de IA)
+    const aiUsed = modelUsed !== "local-manual-fallback";
+    const aiProvider = aiUsed
+      ? "Google Gemini (gemini-2.5-flash)"
+      : "Manual Interactivo Local (sin envío a IA externa)";
+
     return new Response(
       JSON.stringify({
         success: true,
         assistant: "Umby",
         role: "Manual Interactivo y Soporte Tecnico",
         model: modelUsed,
+        aiUsed,
+        aiProvider,
         response: responseText,
         diagnostics: {
           deviceConfig: diagnosticResult,

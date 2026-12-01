@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:umbral_immujer/features/assistant/data/assistant_repository.dart';
 import 'package:umbral_immujer/features/assistant/domain/assistant_models.dart';
+import 'package:umbral_immujer/features/legal/presentation/widgets/ai_transparency_dialog.dart';
 import 'package:umbral_immujer/src/core/theme/app_colors.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
@@ -110,6 +111,9 @@ class _MiaChatScreenState extends State<MiaChatScreen> {
   Future<void> _handleSendMessage(String query) async {
     final text = query.trim();
     if (text.isEmpty || _isTyping) return;
+
+    final accepted = await AiTransparencyDialog.ensureAccepted(context);
+    if (!accepted || !mounted) return;
 
     _textController.clear();
 
@@ -386,7 +390,7 @@ class _MiaChatScreenState extends State<MiaChatScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Banner de contexto actual del módulo
+            // Banner de contexto y transparencia de Inteligencia Artificial
             Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -397,18 +401,34 @@ class _MiaChatScreenState extends State<MiaChatScreen> {
               child: Row(
                 children: [
                   Icon(
-                    Symbols.info,
+                    Symbols.smart_toy,
                     size: 15,
                     color: AppColors.primary,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Contexto activo: ${_moduleContext.title} • Respuestas adaptadas a esta sección.',
+                      'Umby usa IA externa (Google Gemini) • Módulo: ${_moduleContext.title}. No ingreses contraseñas ni datos bancarios.',
                       style: GoogleFonts.plusJakartaSans(
                         fontSize: 11,
                         color: textMuted,
                         fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => context.push('/privacy'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'Política IA',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
                       ),
                     ),
                   ),
@@ -593,6 +613,33 @@ class _MiaChatScreenState extends State<MiaChatScreen> {
               ],
             ],
           ),
+          if (!isUser && message.aiProviderLabel != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 40, top: 4),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    message.isAiGenerated ? Symbols.auto_awesome : Symbols.menu_book,
+                    size: 12,
+                    color: message.isAiGenerated ? AppColors.primary : textMuted,
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      message.isAiGenerated
+                          ? 'Generado con IA: ${message.aiProviderLabel}'
+                          : '${message.aiProviderLabel}',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 10,
+                        color: textMuted,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           if (!isUser && message.ticketId != null)
             Padding(
               padding: const EdgeInsets.only(left: 40, top: 6),

@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import { purgeUserDataAndStorage } from "../_shared/purge_user_data.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -148,7 +149,7 @@ serve(async (req: Request) => {
       return jsonResponse({ success: true, user_id: userId, acceso_activo: activo });
     }
 
-    if (action === "delete") {
+    if (action === "delete" || action === "delete_user") {
       const userId = String(payload?.user_id ?? "").trim();
       if (!userId) {
         return jsonResponse({ error: "Falta el identificador del usuario." }, 400);
@@ -157,13 +158,8 @@ serve(async (req: Request) => {
         return jsonResponse({ error: "No puedes eliminar tu propia cuenta." }, 400);
       }
 
-      await adminClient.from("perfiles").delete().or(`id.eq.${userId},user_id.eq.${userId}`);
-      const { error: deleteError } = await adminClient.auth.admin.deleteUser(userId);
-      if (deleteError) {
-        return jsonResponse({ error: deleteError.message }, 400);
-      }
-
-      return jsonResponse({ success: true, user_id: userId });
+      const summary = await purgeUserDataAndStorage(adminClient, userId);
+      return jsonResponse({ success: true, user_id: userId, summary });
     }
 
     return jsonResponse({ error: `Acción no soportada: ${action}` }, 400);

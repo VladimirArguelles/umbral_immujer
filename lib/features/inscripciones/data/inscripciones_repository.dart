@@ -573,11 +573,6 @@ class InscripcionesRepository {
 
   Future<void> eliminarOperadorTemporal(String userId) async {
     try {
-      await _supabase.rpc('admin_delete_user', params: {'p_user_id': userId});
-      return;
-    } catch (_) {}
-
-    try {
       final response = await _supabase.functions.invoke(
         'manage-operadores',
         body: {'action': 'delete', 'user_id': userId},
@@ -585,6 +580,11 @@ class InscripcionesRepository {
       if (response.status >= 200 && response.status < 300) {
         return;
       }
+    } catch (_) {}
+
+    try {
+      await _supabase.rpc('admin_delete_user', params: {'p_user_id': userId});
+      return;
     } catch (_) {}
 
     await _supabase.from('perfiles').delete().eq('id', userId);

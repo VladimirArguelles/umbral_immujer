@@ -7,6 +7,9 @@ import 'package:umbral_immujer/features/admin/presentation/screens/error_console
 import 'package:umbral_immujer/features/assistant/presentation/screens/mia_chat_screen.dart';
 import 'package:umbral_immujer/features/coordinator/presentation/coordinator_dashboard_page.dart';
 import 'package:umbral_immujer/features/landing/presentation/pages/landing_page.dart';
+import 'package:umbral_immujer/features/legal/presentation/pages/account_deletion_info_page.dart';
+import 'package:umbral_immujer/features/legal/presentation/pages/privacy_policy_page.dart';
+import 'package:umbral_immujer/features/legal/presentation/widgets/privacy_consent_gate_dialog.dart';
 import 'package:umbral_immujer/features/reports/presentation/reports_screen.dart';
 import 'package:umbral_immujer/features/student/presentation/student_dashboard_page.dart';
 import 'package:umbral_immujer/features/superadmin/presentation/configuracion_general_screen.dart';
@@ -95,6 +98,15 @@ final GoRouter appRouter = GoRouter(
   },
   routes: [
     GoRoute(path: '/', builder: (context, state) => const LandingPage()),
+    GoRoute(path: '/privacy', builder: (context, state) => const PrivacyPolicyPage()),
+    GoRoute(path: '/privacidad', redirect: (context, state) => '/privacy'),
+    GoRoute(path: '/terms', redirect: (context, state) => '/privacy'),
+    GoRoute(path: '/terminos', redirect: (context, state) => '/privacy'),
+    GoRoute(
+      path: '/account-deletion',
+      builder: (context, state) => const AccountDeletionInfoPage(),
+    ),
+    GoRoute(path: '/eliminar-cuenta', redirect: (context, state) => '/account-deletion'),
     GoRoute(path: '/login', builder: (context, state) => const LoginScreen()),
     GoRoute(path: '/reset-password', builder: (context, state) => const ResetPasswordScreen()),
     GoRoute(
@@ -375,6 +387,7 @@ class _ResolvedAuthResult {
 class _AuthenticatedDashboardPageState
     extends State<_AuthenticatedDashboardPage> {
   late final Future<_ResolvedAuthResult> _authFuture;
+  bool _consentGateTriggered = false;
 
   @override
   void initState() {
@@ -569,6 +582,21 @@ class _AuthenticatedDashboardPageState
               ),
             ),
           );
+        }
+
+        if (!_consentGateTriggered &&
+            PrivacyConsentGateDialog.needsConsent(profile)) {
+          _consentGateTriggered = true;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              unawaited(
+                PrivacyConsentGateDialog.showIfNeeded(
+                  context,
+                  profile: profile,
+                ),
+              );
+            }
+          });
         }
 
         return widget.builder(profile);

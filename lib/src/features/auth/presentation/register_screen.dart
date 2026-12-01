@@ -32,6 +32,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
   bool _isValidatingCedula = false;
   bool _cedulaValidated = false;
   bool _obscurePassword = true;
+  bool _acceptedPrivacyPolicy = false;
   String? _validationMessage;
 
   late final AuthRepository _authRepo;
@@ -178,6 +179,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
       return;
     }
 
+    if (!_acceptedPrivacyPolicy) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Debes aceptar la Política de Privacidad, datos recopilados y uso de IA para continuar.',
+          ),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+      return;
+    }
+
     setState(() => _isLoading = true);
 
     try {
@@ -188,6 +201,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         nombreCompleto: _nombreController.text.trim(),
         telefono: _telefonoController.text.trim(),
         role: _selectedRole,
+        acceptedPrivacyPolicy: _acceptedPrivacyPolicy,
       );
 
       if (mounted) {
@@ -208,8 +222,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           module: 'Autenticación / Registro',
           severity: 'error',
           metadata: {
-            'cedula': _cedulaController.text.trim(),
-            'email': _emailController.text.trim(),
             'selected_role': _selectedRole.name,
           },
         ),
@@ -617,7 +629,68 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           return AuthRepository.validatePasswordStrength(val);
                         },
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AuthFormStyles.panel,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: _acceptedPrivacyPolicy
+                                ? AppTheme.successGreen.withValues(alpha: 0.6)
+                                : AuthFormStyles.softAccent.withValues(alpha: 0.4),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            CheckboxListTile(
+                              value: _acceptedPrivacyPolicy,
+                              onChanged: _isLoading
+                                  ? null
+                                  : (val) => setState(
+                                        () => _acceptedPrivacyPolicy = val ?? false,
+                                      ),
+                              contentPadding: EdgeInsets.zero,
+                              controlAffinity: ListTileControlAffinity.leading,
+                              activeColor: AppTheme.primary,
+                              title: const Text(
+                                'He leído y acepto la Política de Privacidad, la declaración de datos recopilados, terceros vinculados y el uso de Inteligencia Artificial en UMBRAL.',
+                                style: TextStyle(
+                                  color: AppTheme.onSurface,
+                                  fontSize: 12.2,
+                                  height: 1.4,
+                                ),
+                              ),
+                            ),
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton.icon(
+                                onPressed: () => context.push('/privacy'),
+                                style: TextButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                  minimumSize: Size.zero,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                icon: const Icon(
+                                  Icons.privacy_tip_outlined,
+                                  size: 15,
+                                  color: AuthFormStyles.softAccent,
+                                ),
+                                label: const Text(
+                                  'Leer Política de Privacidad, IA y Terceros',
+                                  style: TextStyle(
+                                    color: AuthFormStyles.softAccent,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 20),
                       ElevatedButton(
                         style: AuthFormStyles.actionButtonStyle,
                         onPressed: _isLoading ? null : _handleRegister,

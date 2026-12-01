@@ -269,6 +269,8 @@ class _LandingPageState extends State<LandingPage> {
                         ),
                         const SizedBox(height: 24),
                         _buildAuthFooter(context),
+                        const SizedBox(height: 6),
+                        _buildLegalFooter(context),
                         const SizedBox(height: 20),
                       ],
                     ),
@@ -368,6 +370,43 @@ class _LandingPageState extends State<LandingPage> {
           ),
           onPressed: () => _openAuth(context),
           child: const Text('inicia sesión'),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildLegalFooter(BuildContext context) {
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 4,
+      children: [
+        TextButton.icon(
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.onSurfaceVariant,
+            textStyle: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          onPressed: () => context.push('/privacy'),
+          icon: const Icon(Icons.privacy_tip_outlined, size: 14),
+          label: const Text('Política de Privacidad, IA y Terceros'),
+        ),
+        Text(
+          '•',
+          style: TextStyle(color: AppTheme.onSurfaceVariant.withValues(alpha: 0.6)),
+        ),
+        TextButton(
+          style: TextButton.styleFrom(
+            foregroundColor: AppTheme.onSurfaceVariant,
+            textStyle: GoogleFonts.plusJakartaSans(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          onPressed: () => context.push('/account-deletion'),
+          child: const Text('Eliminar Cuenta'),
         ),
       ],
     );

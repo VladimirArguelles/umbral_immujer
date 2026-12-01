@@ -66,6 +66,9 @@ class ProfileRepository {
     String? avatarUrl,
     required UserRole role,
     String? cedula,
+    String? privacyPolicyVersion,
+    DateTime? privacyAcceptedAt,
+    DateTime? aiConsentAcceptedAt,
   }) async {
     final cleanName = fullName.trim();
     final cleanEmail = email.trim();
@@ -175,6 +178,9 @@ class ProfileRepository {
       telefono: cleanPhone,
       role: role,
       avatarUrl: avatarUrl,
+      privacyPolicyVersion: privacyPolicyVersion,
+      privacyAcceptedAt: privacyAcceptedAt,
+      aiConsentAcceptedAt: aiConsentAcceptedAt,
     );
   }
 

@@ -175,6 +175,17 @@ class AttendanceOfflineService {
     }
   }
 
+  /// Elimina completamente los datos almacenados en caché local (p. ej. al borrar cuenta).
+  Future<void> clearAllLocalData() async {
+    try {
+      await _cacheBox?.clear();
+      await _queueBox?.clear();
+      _updatePendingCount();
+    } catch (e) {
+      debugPrint('[AttendanceOfflineService] Error al limpiar caché local: $e');
+    }
+  }
+
   void dispose() {
     _autoSyncTimer?.cancel();
   }
