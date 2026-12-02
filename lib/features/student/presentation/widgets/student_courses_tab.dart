@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/student/data/student_repository.dart';
 import 'package:umbral_immujer/features/student/domain/student_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
 /// Courses tab displaying active and finished courses for the student.
@@ -103,7 +104,12 @@ class _StudentCoursesTabState extends State<StudentCoursesTab>
                     color: AppTheme.errorRed,
                   ),
                   const SizedBox(height: 12),
-                  Text('Error al cargar tus cursos: ${snapshot.error}'),
+                  Text(
+                    ErrorSanitizer.withContext(
+                      'Error al cargar tus cursos',
+                      snapshot.error,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: () => setState(_loadCursos),

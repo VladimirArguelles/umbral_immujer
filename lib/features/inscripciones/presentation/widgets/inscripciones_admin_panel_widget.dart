@@ -7,6 +7,7 @@ import 'package:umbral_immujer/features/inscripciones/domain/inscripcion_models.
 import 'package:umbral_immujer/features/inscripciones/presentation/widgets/cupos_cursos_dialog.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Panel de control para el Super Admin:
 /// - Switch para Activar / Desactivar el Periodo de Inscripciones y Accesos Temporales
@@ -74,7 +75,10 @@ class _InscripcionesAdminPanelWidgetState
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _error = 'No se pudo cargar el control de inscripciones: $e';
+        _error = ErrorSanitizer.withContext(
+          'No se pudo cargar el control de inscripciones',
+          e,
+        );
       });
     }
   }
@@ -106,7 +110,10 @@ class _InscripcionesAdminPanelWidgetState
     } catch (e) {
       if (!mounted) return;
       setState(() => _isTogglingWindow = false);
-      _showFeedback('Error al actualizar periodo: $e', isError: true);
+      _showFeedback(
+        ErrorSanitizer.withContext('Error al actualizar periodo', e),
+        isError: true,
+      );
     }
   }
 
@@ -175,7 +182,10 @@ class _InscripcionesAdminPanelWidgetState
     } catch (e) {
       if (!mounted) return;
       setState(() => _isSavingPeriodoDates = false);
-      _showFeedback('Error al guardar fechas: $e', isError: true);
+      _showFeedback(
+        ErrorSanitizer.withContext('Error al guardar fechas', e),
+        isError: true,
+      );
     }
   }
 
@@ -362,7 +372,7 @@ class _InscripcionesAdminPanelWidgetState
                         setDialogState(() => creating = false);
                         if (mounted) {
                           _showFeedback(
-                            'Error al crear operador: $e',
+                            ErrorSanitizer.withContext('Error al crear operador', e),
                             isError: true,
                           );
                         }
@@ -408,7 +418,10 @@ class _InscripcionesAdminPanelWidgetState
       await _loadControlData();
     } catch (e) {
       if (mounted) {
-        _showFeedback('No se pudo actualizar acceso: $e', isError: true);
+        _showFeedback(
+          ErrorSanitizer.withContext('No se pudo actualizar acceso', e),
+          isError: true,
+        );
       }
     }
   }
@@ -454,7 +467,10 @@ class _InscripcionesAdminPanelWidgetState
       await _loadControlData();
     } catch (e) {
       if (mounted) {
-        _showFeedback('Error al eliminar credencial: $e', isError: true);
+        _showFeedback(
+          ErrorSanitizer.withContext('Error al eliminar credencial', e),
+          isError: true,
+        );
       }
     }
   }

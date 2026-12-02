@@ -4,6 +4,7 @@ import 'package:umbral_immujer/features/legal/data/compliance_repository.dart';
 import 'package:umbral_immujer/features/legal/domain/legal_compliance_constants.dart';
 import 'package:umbral_immujer/src/core/services/app_update_service.dart';
 import 'package:umbral_immujer/src/core/utils/app_logger.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 import '../domain/user_profile.dart';
 
@@ -159,7 +160,11 @@ class AuthRepository {
       return AlumnoValidationResult(
         foundInAlumnos: false,
         hasActiveInscripcion: false,
-        errorMessage: 'Error de conexión al verificar el padrón de alumnos: $e',
+        errorMessage: ErrorSanitizer.withContext(
+          'No se pudo verificar el padrón de alumnos',
+          e,
+          fallbackDetail: 'Verifica tu conexión e intenta nuevamente.',
+        ),
       );
     }
   }
@@ -415,7 +420,6 @@ class AuthRepository {
               'Acceso denegado: Solo alumnos registrados e inscritos en IMMUJER pueden registrarse.',
         );
       }
-      rosterId = alumnoCheck.data?['id'];
     } else if (role == UserRole.profesor) {
       final profesorData = await checkProfesorPreRegistered(
         cedula: cleanCedula,
@@ -582,14 +586,16 @@ class AuthRepository {
     }
   }
 
-  /// Inicio de sesión estándar con captura segura de excepciones
+  /// Inicio de sesión con rate limit nativo de Supabase Auth y captura segura de excepciones
   Future<UserProfile> signIn({
     required String email,
     required String password,
   }) async {
+    final cleanEmail = email.trim().toLowerCase();
+
     try {
       final response = await _supabase.auth.signInWithPassword(
-        email: email.trim(),
+        email: cleanEmail,
         password: password,
       );
 
@@ -615,15 +621,28 @@ class AuthRepository {
       return profile;
     } on AuthException catch (e) {
       AppLogger.warning('Fallo en autenticación: ${e.message}', tag: 'AUTH_SIGNIN');
-      if (e.message.toLowerCase().contains('invalid login credentials')) {
+      final lower = e.message.toLowerCase();
+      if (lower.contains('invalid login credentials')) {
         throw Exception('Correo o contraseña incorrectos. Verifica tus datos.');
       }
-      if (e.message.toLowerCase().contains('user is banned')) {
+      if (lower.contains('user is banned')) {
         throw Exception(
           'Tu acceso temporal ha sido revocado o suspendido por el Super Admin.',
         );
       }
-      throw Exception(e.message);
+      if (lower.contains('rate limit') ||
+          lower.contains('too many requests') ||
+          e.statusCode == '429') {
+        throw Exception(
+          'Has alcanzado el límite de intentos permitidos. Espera unos minutos antes de reintentar.',
+        );
+      }
+      throw Exception(
+        ErrorSanitizer.toUserMessage(
+          e,
+          fallback: 'No se pudo iniciar sesión. Verifica tus datos e intenta nuevamente.',
+        ),
+      );
     } catch (e, stackTrace) {
       AppLogger.error('Excepción no controlada durante signIn', tag: 'AUTH_SIGNIN', error: e, stackTrace: stackTrace);
       rethrow;
@@ -807,7 +826,12 @@ class AuthRepository {
       if (e.message.toLowerCase().contains('rate limit')) {
         throw Exception('Has alcanzado el límite de intentos permitidos. Espera unos minutos antes de reintentar.');
       }
-      throw Exception(e.message);
+      throw Exception(
+        ErrorSanitizer.toUserMessage(
+          e,
+          fallback: 'No se pudo enviar el correo de recuperación en este momento.',
+        ),
+      );
     } catch (e, stackTrace) {
       AppLogger.error('Excepción al enviar correo de recuperación', tag: 'AUTH_RESET', error: e, stackTrace: stackTrace);
       rethrow;
@@ -850,7 +874,12 @@ class AuthRepository {
       if (e.message.toLowerCase().contains('expired') || e.message.toLowerCase().contains('invalid')) {
         throw Exception('El código de verificación es incorrecto o ha expirado.');
       }
-      throw Exception(e.message);
+      throw Exception(
+        ErrorSanitizer.toUserMessage(
+          e,
+          fallback: 'No se pudo verificar el código de recuperación.',
+        ),
+      );
     } catch (e, stackTrace) {
       AppLogger.error('Excepción al verificar OTP y actualizar contraseña', tag: 'AUTH_RESET_OTP', error: e, stackTrace: stackTrace);
       rethrow;
@@ -872,7 +901,12 @@ class AuthRepository {
       AppLogger.info('Contraseña actualizada con éxito', tag: 'AUTH_UPDATE_PASSWORD');
     } on AuthException catch (e) {
       AppLogger.warning('Error al actualizar contraseña: ${e.message}', tag: 'AUTH_UPDATE_PASSWORD');
-      throw Exception(e.message);
+      throw Exception(
+        ErrorSanitizer.toUserMessage(
+          e,
+          fallback: 'No se pudo actualizar la contraseña.',
+        ),
+      );
     } catch (e, stackTrace) {
       AppLogger.error('Excepción al actualizar contraseña', tag: 'AUTH_UPDATE_PASSWORD', error: e, stackTrace: stackTrace);
       rethrow;

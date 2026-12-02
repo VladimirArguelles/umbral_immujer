@@ -5,6 +5,7 @@ import 'package:umbral_immujer/features/student/domain/student_models.dart';
 import 'package:umbral_immujer/features/student/presentation/widgets/student_attendance_cards.dart';
 import 'package:umbral_immujer/features/student/presentation/widgets/student_justify_absence_sheet.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
 /// Attendance tracking and medical justification tab for a student.
@@ -58,7 +59,11 @@ class _StudentAttendanceTabState extends State<StudentAttendanceTab> {
       if (mounted) {
         setState(() => _isLoading = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error cargando cursos: $e')),
+          SnackBar(
+            content: Text(
+              ErrorSanitizer.withContext('Error cargando cursos', e),
+            ),
+          ),
         );
       }
     }
@@ -81,7 +86,11 @@ class _StudentAttendanceTabState extends State<StudentAttendanceTab> {
       if (!mounted) return;
       setState(() => _isLoading = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error al obtener asistencias: $e')),
+        SnackBar(
+          content: Text(
+            ErrorSanitizer.withContext('Error al obtener asistencias', e),
+          ),
+        ),
       );
     }
   }

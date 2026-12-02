@@ -2,7 +2,7 @@ name: umbral_immujer
 description: "A new Flutter project."
 publish_to: 'none'
 
-version: 0.1.6+26
+version: 0.1.6+29
 
 environment:
   sdk: ^3.13.5
@@ -36,6 +36,7 @@ dependencies:
   path_provider: ^2.1.6
   open_filex: ^5.0.0
   crypto: ^3.0.6
+  flutter_secure_storage: ^11.2.0
 
 dev_dependencies:
   flutter_test:

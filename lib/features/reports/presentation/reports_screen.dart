@@ -9,6 +9,7 @@ import 'package:printing/printing.dart';
 import 'package:umbral_immujer/core/services/error_console_service.dart';
 import 'package:umbral_immujer/core/services/reporting/reporting_service.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 import '../data/reports_repository.dart';
 import '../domain/report_models.dart';
@@ -76,7 +77,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Error al cargar cursos: $e';
+        _errorMessage = ErrorSanitizer.withContext('Error al cargar cursos', e);
       });
     }
   }
@@ -122,7 +123,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Error al consultar la vista de reporte: $e';
+          _errorMessage = ErrorSanitizer.withContext(
+            'Error al consultar la vista de reporte',
+            e,
+          );
         });
       }
     }
@@ -388,7 +392,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
         error: e,
         causa: stack,
       );
-      _showSnack('Error al iniciar la impresión: $e');
+      _showSnack(
+        ErrorSanitizer.withContext('Error al iniciar la impresión', e),
+      );
     }
   }
 
@@ -411,7 +417,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
         error: e,
         causa: stack,
       );
-      _showSnack('Error al guardar o compartir el documento: $e');
+      _showSnack(
+        ErrorSanitizer.withContext(
+          'Error al guardar o compartir el documento',
+          e,
+        ),
+      );
     } finally {
       if (mounted) setState(() => _isGeneratingPdf = false);
     }

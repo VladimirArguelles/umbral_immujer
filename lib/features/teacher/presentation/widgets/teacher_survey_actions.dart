@@ -4,6 +4,7 @@ import 'package:umbral_immujer/core/services/error_tracking_service.dart';
 import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Displays the action sheet for an active survey (edit, payments audit, close, delete).
 void showTeacherSurveyActionsSheet({
@@ -261,7 +262,9 @@ void confirmCloseTeacherSurvey({
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Error: $e'),
+                    content: Text(
+                      ErrorSanitizer.withContext('Error al actualizar encuesta', e),
+                    ),
                     backgroundColor: AppTheme.errorRed,
                   ),
                 );
@@ -344,7 +347,9 @@ void confirmDeleteTeacherSurvey({
               if (context.mounted) {
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(
-                    content: Text('Error al eliminar: $e'),
+                    content: Text(
+                      ErrorSanitizer.withContext('Error al eliminar encuesta', e),
+                    ),
                     backgroundColor: AppTheme.errorRed,
                   ),
                 );

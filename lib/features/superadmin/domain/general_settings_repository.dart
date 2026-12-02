@@ -13,7 +13,6 @@ const Map<String, dynamic> defaultGeneralSettings = {
   'modo_mantenimiento': false,
   'tasa_cambio_oficial': 36.50,
   'dias_retencion_logs': 90,
-  'limite_intentos_login': 5,
 };
 
 /// Contract for loading and saving institutional general settings.

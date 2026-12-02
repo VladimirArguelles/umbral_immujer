@@ -38,7 +38,15 @@ void showTeacherPaymentProofDialog(
                       child: Center(child: CircularProgressIndicator()),
                     );
                   }
-                  final resolvedUrl = snapshot.data ?? url;
+                  if (snapshot.hasError || !snapshot.hasData) {
+                    return const Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No fue posible validar el acceso al comprobante.',
+                      ),
+                    );
+                  }
+                  final resolvedUrl = snapshot.data!;
                   return Image.network(
                     resolvedUrl,
                     fit: BoxFit.contain,

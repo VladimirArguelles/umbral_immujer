@@ -1,11 +1,13 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-};
+import {
+  buildCorsHeaders,
+  isValidUuid,
+  jsonResponse,
+  rejectDisallowedOrigin,
+  safeServerErrorResponse,
+  timingSafeEqual,
+} from "../_shared/security.ts";
 
 interface DolarVzlaResponse {
   current?: {
@@ -38,7 +40,6 @@ const SPANISH_MONTHS: Record<string, string> = {
 };
 
 function parseSpanishDateText(text: string): string | null {
-  // Ej: "Miércoles, 04 Noviembre 2026" o "04 de Noviembre de 2026" o "4 Noviembre 2026"
   const clean = text.toLowerCase().trim();
   const match = clean.match(/(\d{1,2})\s+(?:de\s+)?([a-záéíóú]+)(?:\s+de)?\s+(\d{4})/i);
   if (!match) return null;
@@ -46,10 +47,8 @@ function parseSpanishDateText(text: string): string | null {
   const day = match[1].padStart(2, "0");
   const monthName = match[2];
   const year = match[3];
-
   const month = SPANISH_MONTHS[monthName];
   if (!month) return null;
-
   return `${year}-${month}-${day}`;
 }
 
@@ -61,27 +60,88 @@ function formatDateIso(d: Date): string {
 }
 
 serve(async (req: Request) => {
-  // Manejo de preflight CORS
+  const extraHeaders =
+    "authorization, x-client-info, apikey, content-type, x-cron-secret";
+  const corsHeaders = buildCorsHeaders(req, "POST, OPTIONS", extraHeaders);
+  const corsReject = rejectDisallowedOrigin(req, "POST, OPTIONS", extraHeaders);
+  if (corsReject) return corsReject;
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  try {
-    const supabaseUrl = Deno.env.get("SUPABASE_URL");
-    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Método no permitido." }, 405, corsHeaders);
+  }
 
-    if (!supabaseUrl || !supabaseServiceKey) {
-      throw new Error("Variables de entorno SUPABASE_URL y SUPABASE_SERVICE_ROLE_KEY requeridas.");
+  try {
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const supabaseServiceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const cronSecret = Deno.env.get("CRON_SECRET") ?? "";
+
+    if (!supabaseUrl || !anonKey) {
+      return jsonResponse(
+        { error: "Configuración de servidor incompleta." },
+        500,
+        corsHeaders,
+      );
     }
 
-    const supabase = createClient(supabaseUrl, supabaseServiceKey);
+    const suppliedCronSecret = req.headers.get("x-cron-secret") ?? "";
+    const authHeader = req.headers.get("Authorization") ?? "";
+    let authorized = cronSecret.length > 0 &&
+      timingSafeEqual(suppliedCronSecret, cronSecret);
+
+    if (!authorized && authHeader.startsWith("Bearer ")) {
+      const bearerToken = authHeader.slice(7).trim();
+      if (bearerToken.length > 0) {
+        const userClient = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: authHeader } },
+          auth: { persistSession: false },
+        });
+        const { data: userData } = await userClient.auth.getUser();
+        const uid = userData?.user?.id;
+        if (uid && isValidUuid(uid)) {
+          const { data: profile } = await userClient
+            .from("perfiles")
+            .select("rol")
+            .or(`id.eq.${uid},user_id.eq.${uid}`)
+            .limit(1)
+            .maybeSingle();
+          if (profile?.rol === "super_admin") {
+            authorized = true;
+          }
+        }
+      }
+    }
+
+    if (!authorized) {
+      return jsonResponse(
+        { error: "No autorizado para ejecutar la sincronización BCV." },
+        401,
+        corsHeaders,
+      );
+    }
+
+    if (!supabaseServiceKey) {
+      return jsonResponse(
+        { error: "Configuración de servidor incompleta." },
+        500,
+        corsHeaders,
+      );
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseServiceKey, {
+      auth: { persistSession: false },
+    });
 
     let tasaUsd = 0;
     let tasaEur = 0;
     let fechaValorOficial = "";
     let fuenteUtilizada = "";
 
-    // 1. Consulta directa y prioritaria a la página oficial del BCV (bcv.org.ve)
+    // 1. Consulta directa y prioritaria a bcv.org.ve
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 7000);
@@ -103,39 +163,32 @@ serve(async (req: Request) => {
 
       if (bcvRes.ok) {
         const html = await bcvRes.text();
-
-        // Extracción de USD ($)
         const matchUsd = html.match(/id="dolar"[\s\S]*?<strong[^>]*>\s*([\d.,]+)\s*<\/strong>/i);
-        if (matchUsd && matchUsd[1]) {
+        if (matchUsd?.[1]) {
           tasaUsd = parseFloat(matchUsd[1].trim().replace(/\./g, "").replace(",", "."));
         }
 
-        // Extracción de EUR (€)
         const matchEur = html.match(/id="euro"[\s\S]*?<strong[^>]*>\s*([\d.,]+)\s*<\/strong>/i);
-        if (matchEur && matchEur[1]) {
+        if (matchEur?.[1]) {
           tasaEur = parseFloat(matchEur[1].trim().replace(/\./g, "").replace(",", "."));
         }
 
-        // Extracción de Fecha Valor oficial
-        // a) Por atributo content="YYYY-MM-DDT..." en metadato de fecha
         const matchFechaAttr = html.match(/content="(\d{4}-\d{2}-\d{2})T/i);
-        if (matchFechaAttr && matchFechaAttr[1]) {
+        if (matchFechaAttr?.[1]) {
           fechaValorOficial = matchFechaAttr[1];
         }
 
-        // b) Por texto en bloque "Fecha Valor"
         if (!fechaValorOficial) {
           const matchFechaTexto = html.match(/Fecha\s+Valor[\s\S]*?<strong[^>]*>([\s\S]*?)<\/strong>/i);
-          if (matchFechaTexto && matchFechaTexto[1]) {
+          if (matchFechaTexto?.[1]) {
             const parsed = parseSpanishDateText(matchFechaTexto[1]);
             if (parsed) fechaValorOficial = parsed;
           }
         }
 
-        // c) Por clase date-display-single
         if (!fechaValorOficial) {
           const matchDateDisplay = html.match(/class="date-display-single"[^>]*>([\s\S]*?)<\/span>/i);
-          if (matchDateDisplay && matchDateDisplay[1]) {
+          if (matchDateDisplay?.[1]) {
             const parsed = parseSpanishDateText(matchDateDisplay[1]);
             if (parsed) fechaValorOficial = parsed;
           }
@@ -146,10 +199,10 @@ serve(async (req: Request) => {
         }
       }
     } catch (e) {
-      console.warn("Consulta directa a bcv.org.ve falló o expiró, usando proveedores de contingencia...", e);
+      console.warn("[sync-bcv-rate] Consulta directa bcv.org.ve falló:", e);
     }
 
-    // 2. Fallback primario: CDN sincronizada de alta fidelidad con Fecha Valor en tiempo real
+    // 2. Fallback primario
     if (!tasaUsd || tasaUsd <= 0 || !fechaValorOficial) {
       try {
         const resVzla = await fetch("https://rates.dolarvzla.com/bcv/current.json", {
@@ -158,9 +211,7 @@ serve(async (req: Request) => {
         if (resVzla.ok) {
           const dataVzla: DolarVzlaResponse = await resVzla.json();
           if (dataVzla.current?.usd && dataVzla.current.usd > 0) {
-            if (!tasaUsd || tasaUsd <= 0) {
-              tasaUsd = Number(dataVzla.current.usd);
-            }
+            if (!tasaUsd || tasaUsd <= 0) tasaUsd = Number(dataVzla.current.usd);
             if ((!tasaEur || tasaEur <= 0) && dataVzla.current.eur) {
               tasaEur = Number(dataVzla.current.eur);
             }
@@ -173,11 +224,11 @@ serve(async (req: Request) => {
           }
         }
       } catch (e) {
-        console.warn("Fallo endpoint de contingencia rates.dolarvzla.com...", e);
+        console.warn("[sync-bcv-rate] Fallo rates.dolarvzla.com:", e);
       }
     }
 
-    // 3. Fallback secundario: DolarAPI (USD y EUR)
+    // 3. Fallback secundario
     if (!tasaUsd || tasaUsd <= 0 || !tasaEur || tasaEur <= 0) {
       try {
         const resUsd = await fetch("https://ve.dolarapi.com/v1/dolares/oficial", {
@@ -185,15 +236,11 @@ serve(async (req: Request) => {
         });
         if (resUsd.ok) {
           const dataUsd: RateResponse = await resUsd.json();
-          if (!tasaUsd || tasaUsd <= 0) {
-            tasaUsd = parseFloat(String(dataUsd.promedio));
-          }
+          if (!tasaUsd || tasaUsd <= 0) tasaUsd = parseFloat(String(dataUsd.promedio));
           if (!fechaValorOficial && dataUsd.fechaActualizacion) {
             fechaValorOficial = dataUsd.fechaActualizacion.split("T")[0];
           }
-          if (!fuenteUtilizada) {
-            fuenteUtilizada = "DolarAPI Oficial";
-          }
+          if (!fuenteUtilizada) fuenteUtilizada = "DolarAPI Oficial";
         }
 
         const resEur = await fetch("https://ve.dolarapi.com/v1/euros/oficial", {
@@ -201,31 +248,33 @@ serve(async (req: Request) => {
         });
         if (resEur.ok) {
           const dataEur: RateResponse = await resEur.json();
-          if (!tasaEur || tasaEur <= 0) {
-            tasaEur = parseFloat(String(dataEur.promedio));
-          }
+          if (!tasaEur || tasaEur <= 0) tasaEur = parseFloat(String(dataEur.promedio));
           if (!fechaValorOficial && dataEur.fechaActualizacion) {
             fechaValorOficial = dataEur.fechaActualizacion.split("T")[0];
           }
         }
       } catch (e) {
-        console.warn("Fallo fallback DolarAPI...", e);
+        console.warn("[sync-bcv-rate] Fallo DolarAPI:", e);
       }
     }
 
-    // Validación de tasas obtenidas
-    if (!tasaUsd || tasaUsd <= 0) {
-      throw new Error("No se pudo obtener una tasa oficial BCV válida para USD en ninguna de las fuentes.");
+    if (!Number.isFinite(tasaUsd) || tasaUsd <= 0) {
+      return jsonResponse(
+        {
+          success: false,
+          error: "No se pudo obtener una tasa oficial BCV válida en este momento.",
+        },
+        502,
+        corsHeaders,
+      );
     }
-    if (!tasaEur || tasaEur <= 0) {
+
+    if (!Number.isFinite(tasaEur) || tasaEur <= 0) {
       tasaEur = Number((tasaUsd * 1.08).toFixed(4));
     }
 
-    // 4. Determinación directa de la Fecha Valor oficial
-    // Se elimina cualquier condicional que altere o posponga la fecha a días específicos.
-    // La fecha valor oficial provista por el BCV es la autoridad absoluta.
     const nowCaracas = new Date(
-      new Date().toLocaleString("en-US", { timeZone: "America/Caracas" })
+      new Date().toLocaleString("en-US", { timeZone: "America/Caracas" }),
     );
     const hourCaracas = nowCaracas.getHours();
     const horaCaracasStr = nowCaracas.toLocaleTimeString("es-VE", {
@@ -234,8 +283,6 @@ serve(async (req: Request) => {
       hour12: true,
     });
 
-    // Identificación de franja horaria dentro del ciclo de 4 sincronizaciones diarias:
-    // Mañana 1 (~08:00 AM), Mañana 2 (~11:00 AM), Tarde 1 (~02:00 PM), Tarde 2 (~05:00 PM - Post 04:00 PM Fecha Valor)
     let franjaSincronizacion = "Sincronización Manual / Extra";
     if (hourCaracas >= 6 && hourCaracas < 10) {
       franjaSincronizacion = "Mañana 1 (Apertura 08:00 AM VET)";
@@ -249,7 +296,6 @@ serve(async (req: Request) => {
 
     const fechaFinal = fechaValorOficial || formatDateIso(nowCaracas);
 
-    // 5. Persistencia (Upsert) en tabla tasa_cambiaria
     const { data: upsertData, error: upsertError } = await supabase
       .from("tasa_cambiaria")
       .upsert(
@@ -259,15 +305,19 @@ serve(async (req: Request) => {
           tasa_eur: tasaEur,
           creado_en: new Date().toISOString(),
         },
-        { onConflict: "fecha" }
+        { onConflict: "fecha" },
       )
       .select();
 
     if (upsertError) {
-      throw upsertError;
+      return safeServerErrorResponse(
+        "sync-bcv-rate:upsert",
+        upsertError,
+        corsHeaders,
+        "No se pudo persistir la tasa BCV.",
+      );
     }
 
-    // 6. Persistencia (Upsert) inmediata en configuracion_general
     await supabase
       .from("configuracion_general")
       .upsert(
@@ -283,11 +333,11 @@ serve(async (req: Request) => {
             actualizado_en: new Date().toISOString(),
           },
         ],
-        { onConflict: "clave" }
+        { onConflict: "clave" },
       );
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse(
+      {
         success: true,
         message: `Tasa oficial BCV sincronizada [${franjaSincronizacion} - ${horaCaracasStr}] con Fecha Valor oficial (${fechaFinal}): USD Bs. ${tasaUsd}, EUR Bs. ${tasaEur}.`,
         franja: franjaSincronizacion,
@@ -297,23 +347,11 @@ serve(async (req: Request) => {
         tasa_eur: tasaEur,
         fuente: fuenteUtilizada || "BCV Oficial",
         data: upsertData,
-      }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 200,
-      }
+      },
+      200,
+      corsHeaders,
     );
   } catch (error) {
-    console.error("Error al sincronizar tasas BCV:", error);
-    return new Response(
-      JSON.stringify({
-        success: false,
-        error: error instanceof Error ? error.message : String(error),
-      }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
-      }
-    );
+    return safeServerErrorResponse("sync-bcv-rate", error, corsHeaders);
   }
 });

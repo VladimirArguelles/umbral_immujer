@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/utils/formatters.dart';
 
 /// Modal para visualizar el desglose detallado de respuestas de una encuesta:
@@ -77,7 +78,10 @@ class _TeacherSurveyBreakdownContentState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'No se pudo cargar el desglose de la encuesta: $e';
+        _errorMessage = ErrorSanitizer.withContext(
+          'No se pudo cargar el desglose de la encuesta',
+          e,
+        );
         _isLoading = false;
       });
     }

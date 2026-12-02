@@ -3,6 +3,7 @@ import 'package:umbral_immujer/features/teacher/data/attendance_offline_service.
 import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/utils/formatters.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
@@ -110,7 +111,9 @@ class _TeacherAttendanceTabState extends State<TeacherAttendanceTab> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al procesar asistencia: $e'),
+          content: Text(
+            ErrorSanitizer.withContext('Error al procesar asistencia', e),
+          ),
           backgroundColor: AppTheme.errorRed,
         ),
       );

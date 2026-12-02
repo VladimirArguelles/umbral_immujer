@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'secure_local_storage.dart';
 
 /// Configuración de cliente Supabase.
 /// Cumple estrictamente con la política de seguridad Cero Hardcoding:
@@ -40,12 +42,18 @@ class SupabaseConfig {
       );
     }
 
+    final hostPrefix = Uri.parse(resolvedUrl).host.split('.').first;
+    final sessionKey = 'sb-$hostPrefix-auth-token';
+
     await Supabase.initialize(
       url: resolvedUrl,
       publishableKey: resolvedKey,
-      authOptions: const FlutterAuthClientOptions(
+      authOptions: FlutterAuthClientOptions(
         authFlowType: AuthFlowType.pkce,
         autoRefreshToken: true,
+        localStorage: kIsWeb
+            ? null
+            : SecureLocalStorage(persistSessionKey: sessionKey),
       ),
     );
   }

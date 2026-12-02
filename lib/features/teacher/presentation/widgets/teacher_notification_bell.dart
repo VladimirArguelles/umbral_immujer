@@ -9,6 +9,7 @@ import 'package:umbral_immujer/features/teacher/presentation/widgets/teacher_pay
 import 'package:umbral_immujer/features/teacher/presentation/widgets/teacher_survey_breakdown_sheet.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/app_logger.dart';
 import 'package:umbral_immujer/src/core/utils/formatters.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
@@ -83,7 +84,11 @@ class _TeacherNotificationBellState extends State<TeacherNotificationBell> {
           )
           .subscribe();
     } catch (e) {
-      debugPrint('[TeacherNotificationBell] Error al suscribir a Realtime: $e');
+      AppLogger.warning(
+        'No se pudo suscribir a notificaciones en tiempo real.',
+        tag: 'TEACHER_NOTIFICATIONS',
+        error: e,
+      );
     }
   }
 
@@ -187,7 +192,11 @@ class _TeacherNotificationBellState extends State<TeacherNotificationBell> {
 
       _hasInitialLoaded = true;
     } catch (e) {
-      debugPrint('[TeacherNotificationBell] Error al cargar notificaciones: $e');
+      AppLogger.warning(
+        'No se pudieron cargar las notificaciones del docente.',
+        tag: 'TEACHER_NOTIFICATIONS',
+        error: e,
+      );
     }
   }
 

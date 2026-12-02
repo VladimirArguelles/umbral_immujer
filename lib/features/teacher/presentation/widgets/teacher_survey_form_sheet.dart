@@ -3,6 +3,7 @@ import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
 import 'package:umbral_immujer/features/teacher/presentation/widgets/teacher_pago_movil_fields.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/utils/formatters.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
@@ -185,7 +186,10 @@ class _TeacherSurveyFormSheetState extends State<_TeacherSurveyFormSheet> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            '${_isEditing ? "Error al actualizar" : "Error al crear encuesta"}: $e',
+            ErrorSanitizer.withContext(
+              _isEditing ? 'Error al actualizar encuesta' : 'Error al crear encuesta',
+              e,
+            ),
           ),
           backgroundColor: AppTheme.errorRed,
         ),

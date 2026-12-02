@@ -23,6 +23,7 @@ import 'package:umbral_immujer/features/teacher/presentation/teacher_dashboard_p
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
 import 'package:umbral_immujer/src/core/utils/app_logger.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
@@ -56,7 +57,10 @@ final GoRouter appRouter = GoRouter(
         _matchesPrefix(path, '/asistente') ||
         _matchesPrefix(path, '/mia') ||
         _matchesPrefix(path, '/inscripciones') ||
-        _matchesPrefix(path, '/superadmin');
+        _matchesPrefix(path, '/superadmin') ||
+        _matchesPrefix(path, '/admin') ||
+        _matchesPrefix(path, '/configuracion-general') ||
+        _matchesPrefix(path, '/gestion-');
 
     if (!isAuthenticated && isProtected) {
       return '/login';
@@ -73,8 +77,9 @@ final GoRouter appRouter = GoRouter(
 
       final currentRole = _currentUserRole();
 
-      // Control de acceso estricto basado en roles para rutas de Super Admin
-      if (_matchesPrefix(path, '/superadmin') && currentRole != UserRole.superAdmin) {
+      // Control de acceso estricto basado en roles para rutas de Super Admin y Admin
+      if ((_matchesPrefix(path, '/superadmin') || _matchesPrefix(path, '/admin')) &&
+          currentRole != UserRole.superAdmin) {
         AppLogger.warning(
           'Acceso denegado a ruta Super Admin: $path por usuario con rol $currentRole',
           tag: 'SECURITY_ROUTER',
@@ -427,9 +432,13 @@ class _AuthenticatedDashboardPageState
         final resolved = snapshot.data;
         if (snapshot.hasError || resolved?.profile == null) {
           final errorMsg = snapshot.hasError
-              ? 'No se pudo cargar el perfil: ${snapshot.error}'
+              ? ErrorSanitizer.withContext(
+                  'No se pudo cargar tu perfil',
+                  snapshot.error,
+                  fallbackDetail: 'Verifica tu conexión e intenta iniciar sesión nuevamente.',
+                )
               : 'No se encontró el perfil de usuario.';
-          AppLogger.error(errorMsg, tag: 'AUTH_PAGE', error: snapshot.error);
+          AppLogger.error('Error cargando perfil en _AuthenticatedDashboardPage', tag: 'AUTH_PAGE', error: snapshot.error);
 
           return Scaffold(
             body: Center(

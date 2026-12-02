@@ -9,6 +9,7 @@ import 'package:umbral_immujer/core/services/error_tracking_service.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_colors.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Modelo de notificación para el Super Admin
 class SuperAdminNotificationItem {
@@ -406,7 +407,10 @@ class _SuperAdminNotificationsModalState
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _errorMessage = 'No se pudieron cargar las notificaciones: $e';
+        _errorMessage = ErrorSanitizer.withContext(
+          'No se pudieron cargar las notificaciones',
+          e,
+        );
         _isLoading = false;
       });
     }
@@ -443,7 +447,10 @@ class _SuperAdminNotificationsModalState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'No se pudo marcar la incidencia como atendida: $error',
+            ErrorSanitizer.withContext(
+              'No se pudo marcar la incidencia como atendida',
+              error,
+            ),
           ),
           backgroundColor: AppColors.error,
         ),
@@ -665,7 +672,7 @@ class _SuperAdminNotificationsModalState
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'Error al eliminar notificación: $e',
+            ErrorSanitizer.withContext('Error al eliminar notificación', e),
             style: GoogleFonts.plusJakartaSans(fontSize: 12),
           ),
           backgroundColor: AppColors.error,
@@ -705,7 +712,12 @@ class _SuperAdminNotificationsModalState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudieron marcar las notificaciones: $error'),
+          content: Text(
+            ErrorSanitizer.withContext(
+              'No se pudieron marcar las notificaciones',
+              error,
+            ),
+          ),
           backgroundColor: AppColors.error,
         ),
       );
@@ -822,7 +834,9 @@ class _SuperAdminNotificationsModalState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al eliminar notificaciones: $e'),
+          content: Text(
+            ErrorSanitizer.withContext('Error al eliminar notificaciones', e),
+          ),
           backgroundColor: AppColors.error,
         ),
       );

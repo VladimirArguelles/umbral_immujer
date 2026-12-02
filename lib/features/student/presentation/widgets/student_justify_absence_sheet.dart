@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:umbral_immujer/features/student/data/student_repository.dart';
 import 'package:umbral_immujer/features/student/domain/student_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/utils/formatters.dart';
 
 /// Bottom sheet allowing a student to submit a medical/personal absence justification.
@@ -93,7 +94,9 @@ class _StudentJustifyAbsenceSheetState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al seleccionar imagen: $e'),
+          content: Text(
+            ErrorSanitizer.withContext('Error al seleccionar imagen', e),
+          ),
           backgroundColor: AppTheme.errorRed,
         ),
       );
@@ -127,7 +130,9 @@ class _StudentJustifyAbsenceSheetState
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al enviar justificativo: $e'),
+          content: Text(
+            ErrorSanitizer.withContext('Error al enviar justificativo', e),
+          ),
           backgroundColor: AppTheme.errorRed,
         ),
       );

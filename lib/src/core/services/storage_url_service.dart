@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
+import '../utils/app_logger.dart';
 
 /// Servicio centralizado para resolución de URLs firmadas temporales (Time-limited Signed URLs)
 /// Garantiza la privacidad y cumplimiento de acceso seguro a comprobantes y justificativos
@@ -57,8 +57,12 @@ class StorageUrlService {
 
       return signed;
     } catch (e) {
-      debugPrint('[StorageUrlService] Aviso: No se pudo firmar URL ($e), usando fallback.');
-      return trimmed;
+      AppLogger.warning(
+        'No se pudo generar un enlace temporal para el archivo privado.',
+        tag: 'STORAGE_URL',
+        error: e,
+      );
+      rethrow;
     }
   }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Opens a dialog to submit a Coordinator approval request to add a new student.
 void showTeacherAddStudentDialog({
@@ -84,7 +85,10 @@ class _TeacherAddStudentDialogState extends State<_TeacherAddStudentDialog> {
       if (!mounted) return;
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.errorRed),
+        SnackBar(
+          content: Text(ErrorSanitizer.withContext('Error al añadir alumno', e)),
+          backgroundColor: AppTheme.errorRed,
+        ),
       );
     }
   }

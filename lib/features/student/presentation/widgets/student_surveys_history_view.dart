@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/student/domain/student_models.dart';
 import 'package:umbral_immujer/features/student/presentation/widgets/student_receipt_dialogs.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/utils/formatters.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
@@ -37,7 +38,12 @@ class StudentSurveysHistoryView extends StatelessWidget {
                     color: AppTheme.errorRed,
                   ),
                   const SizedBox(height: 12),
-                  Text('Error al cargar historial: ${snapshot.error}'),
+                  Text(
+                    ErrorSanitizer.withContext(
+                      'Error al cargar historial',
+                      snapshot.error,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: onRefresh,

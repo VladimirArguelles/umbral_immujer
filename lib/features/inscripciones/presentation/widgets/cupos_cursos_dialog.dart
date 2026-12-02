@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:umbral_immujer/features/inscripciones/data/inscripciones_repository.dart';
 import 'package:umbral_immujer/features/inscripciones/domain/inscripcion_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Diálogo administrativo para establecer la cantidad de cupos disponibles
 /// y estado de admisión por cada curso activo.
@@ -81,7 +82,10 @@ class _CuposCursosDialogState extends State<CuposCursosDialog> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'No se pudieron cargar los cursos: $e';
+        _errorMessage = ErrorSanitizer.withContext(
+          'No se pudieron cargar los cursos',
+          e,
+        );
       });
     }
   }
@@ -113,7 +117,10 @@ class _CuposCursosDialogState extends State<CuposCursosDialog> {
       await _loadCursos();
     } catch (e) {
       if (!mounted) return;
-      _showSnack('Error al guardar cupo: $e', isError: true);
+      _showSnack(
+        ErrorSanitizer.withContext('No se pudo guardar el cupo', e),
+        isError: true,
+      );
     } finally {
       if (mounted) setState(() => _savingCursoId = null);
     }

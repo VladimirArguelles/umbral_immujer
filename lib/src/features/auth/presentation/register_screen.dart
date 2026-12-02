@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:umbral_immujer/core/services/error_tracking_service.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
@@ -63,6 +64,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
     final document = '$_documentType$documentNumber';
 
+    if (_selectedRole == UserRole.alumno &&
+        _emailController.text.trim().isEmpty) {
+      setState(() {
+        _cedulaValidated = false;
+        _validationMessage =
+            'Ingresa el correo registrado en el padrón para validar tu identidad.';
+      });
+      return;
+    }
+
     setState(() {
       _isValidatingCedula = true;
       _validationMessage = null;
@@ -79,16 +90,18 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
         if (result.isValid) {
           final data = result.data!;
+          final emailHint = data['correo_hint']?.toString();
+          final phoneHint = data['telefono_hint']?.toString();
+          final hints = <String>[
+            if (emailHint != null && emailHint.isNotEmpty) 'correo: $emailHint',
+            if (phoneHint != null && phoneHint.isNotEmpty) 'teléfono: $phoneHint',
+          ];
+
           setState(() {
             _cedulaValidated = true;
-            _nombreController.text = data['nombre_completo'] ?? '';
-            _telefonoController.text = data['telefono'] ?? '';
-            if (data['correo'] != null &&
-                data['correo'].toString().isNotEmpty) {
-              _emailController.text = data['correo'];
-            }
-            _validationMessage =
-                '¡Identidad e inscripción activa verificadas en IMMUJER!';
+            _validationMessage = hints.isEmpty
+                ? '¡Identidad e inscripción activa verificadas! Completa tus datos para continuar.'
+                : '¡Identidad e inscripción activa verificadas! Referencias del padrón: ${hints.join(', ')}. Completa tus datos para continuar.';
           });
         } else {
           setState(() {
@@ -138,7 +151,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
       }
     } catch (e) {
       setState(() {
-        _validationMessage = 'Error al validar: $e';
+        _validationMessage = ErrorSanitizer.withContext(
+          'No se pudo validar en el padrón',
+          e,
+          fallbackDetail: 'Verifica tu conexión e intenta nuevamente.',
+        );
       });
     } finally {
       setState(() => _isValidatingCedula = false);
@@ -229,7 +246,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(e.toString().replaceAll('Exception: ', '')),
+            content: Text(
+              ErrorSanitizer.toUserMessage(
+                e,
+                fallback: 'No se pudo completar el registro. Intenta nuevamente.',
+              ),
+            ),
             backgroundColor: AppTheme.errorRed,
           ),
         );

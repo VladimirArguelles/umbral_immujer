@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
 
 import 'auth_form_styles.dart';
@@ -82,7 +83,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = ErrorSanitizer.toUserMessage(
+            e,
+            fallback: 'No se pudo actualizar la contraseña.',
+          );
           _isLoading = false;
         });
       }
@@ -181,16 +185,25 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               decoration: BoxDecoration(
                 color: AppTheme.errorRed.withValues(alpha: 0.15),
                 borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: AppTheme.errorRed.withValues(alpha: 0.3)),
+                border: Border.all(
+                  color: AppTheme.errorRed.withValues(alpha: 0.3),
+                ),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.error_outline, color: AppTheme.errorRed, size: 18),
+                  const Icon(
+                    Icons.error_outline,
+                    color: AppTheme.errorRed,
+                    size: 18,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       _errorMessage!,
-                      style: const TextStyle(color: AppTheme.errorRed, fontSize: 13),
+                      style: const TextStyle(
+                        color: AppTheme.errorRed,
+                        fontSize: 13,
+                      ),
                     ),
                   ),
                 ],
@@ -238,11 +251,15 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               prefixIcon: Icons.lock_outline,
               suffixIcon: IconButton(
                 icon: Icon(
-                  _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                  _obscureConfirmPassword
+                      ? Icons.visibility_off
+                      : Icons.visibility,
                   color: AuthFormStyles.softAccent,
                 ),
                 onPressed: () {
-                  setState(() => _obscureConfirmPassword = !_obscureConfirmPassword);
+                  setState(
+                    () => _obscureConfirmPassword = !_obscureConfirmPassword,
+                  );
                 },
               ),
             ),
@@ -309,11 +326,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Icon(
-          Icons.link_off_rounded,
-          size: 48,
-          color: AppTheme.errorRed,
-        ),
+        const Icon(Icons.link_off_rounded, size: 48, color: AppTheme.errorRed),
         const SizedBox(height: 16),
         const Text(
           'Enlace Expirado o Inválido',

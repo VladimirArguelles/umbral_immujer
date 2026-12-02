@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:umbral_immujer/features/legal/data/compliance_repository.dart';
 import 'package:umbral_immujer/features/legal/domain/legal_compliance_constants.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
 /// Diálogo informativo y de consentimiento para cuentas ya existentes cuando se
@@ -57,7 +58,10 @@ class _PrivacyConsentGateDialogState extends State<PrivacyConsentGateDialog> {
       if (!mounted) return;
       setState(() {
         _isSaving = false;
-        _errorMsg = 'No se pudo registrar la aceptación: $e';
+        _errorMsg = ErrorSanitizer.withContext(
+          'No se pudo registrar la aceptación',
+          e,
+        );
       });
     }
   }

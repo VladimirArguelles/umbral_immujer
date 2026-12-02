@@ -1,11 +1,12 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
-
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
-  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-};
+import {
+  buildCorsHeaders,
+  isValidUuid,
+  jsonResponse,
+  rejectDisallowedOrigin,
+  safeServerErrorResponse,
+} from "../_shared/security.ts";
 
 interface TelemetryPayload {
   currentModule?: string;
@@ -67,9 +68,17 @@ interface SupportItem {
 }
 
 serve(async (req: Request) => {
+  const corsHeaders = buildCorsHeaders(req, "POST, OPTIONS");
+  const corsReject = rejectDisallowedOrigin(req, "POST, OPTIONS");
+  if (corsReject) return corsReject;
+
   // Manejo de preflight CORS
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
+  }
+
+  if (req.method !== "POST") {
+    return jsonResponse({ success: false, error: "Método no permitido." }, 405, corsHeaders);
   }
 
   try {
@@ -79,25 +88,35 @@ serve(async (req: Request) => {
     const supabaseAnonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
     const supabaseServiceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
-    if (!supabaseServiceRoleKey) {
-      return new Response(
-        JSON.stringify({
-          error: "Configuración incompleta: SUPABASE_SERVICE_ROLE_KEY es requerida para operaciones de soporte y auditoría.",
-        }),
+    if (!supabaseUrl || !supabaseAnonKey || !supabaseServiceRoleKey) {
+      return jsonResponse(
         {
-          headers: { ...corsHeaders, "Content-Type": "application/json" },
-          status: 500,
-        }
+          success: false,
+          error: "Configuración incompleta en el servidor de soporte.",
+        },
+        500,
+        corsHeaders
       );
     }
 
-    // Header de autorización del usuario (JWT)
-    const authHeader = req.headers.get("Authorization");
+    // Header de autorización del usuario (JWT obligatorio)
+    const authHeader = req.headers.get("Authorization") ?? "";
+    if (!authHeader.startsWith("Bearer ")) {
+      return jsonResponse(
+        {
+          success: false,
+          assistant: "Umby",
+          error: "Sesión requerida para consultar al asistente.",
+        },
+        401,
+        corsHeaders
+      );
+    }
 
     // Cliente 1 (Seguridad RLS): Ejecuta consultas con la identidad del usuario autenticado
     const userClient = createClient(supabaseUrl, supabaseAnonKey, {
       global: {
-        headers: authHeader ? { Authorization: authHeader } : undefined,
+        headers: { Authorization: authHeader },
       },
       auth: {
         persistSession: false,
@@ -105,6 +124,19 @@ serve(async (req: Request) => {
     });
 
     // Cliente 2 (Operaciones Administrativas Internas): Tickets de sistema y alertas globales
+    const { data: userData, error: userAuthErr } = await userClient.auth.getUser();
+    if (userAuthErr || !userData?.user?.id || !isValidUuid(userData.user.id)) {
+      return jsonResponse(
+        {
+          success: false,
+          assistant: "Umby",
+          error: "Sesión inválida o expirada.",
+        },
+        401,
+        corsHeaders
+      );
+    }
+
     const adminClient = createClient(supabaseUrl, supabaseServiceRoleKey, {
       auth: {
         persistSession: false,
@@ -113,58 +145,80 @@ serve(async (req: Request) => {
 
     // 2. Extracción, normalización y acotamiento de longitud de la entrada (máx. 1000 caracteres)
     const MAX_USER_QUERY_LENGTH = 1000;
-    const body: RequestBody = await req.json().catch(() => ({}));
+    const rawBody = await req.json().catch(() => null);
+    if (!rawBody || typeof rawBody !== "object") {
+      return jsonResponse(
+        { success: false, assistant: "Umby", error: "Solicitud JSON inválida." },
+        400,
+        corsHeaders
+      );
+    }
+    const body = rawBody as RequestBody;
     const rawQuery = typeof (body.message || body.query) === "string"
       ? (body.message || body.query || "").trim()
       : "";
     const query = rawQuery.slice(0, MAX_USER_QUERY_LENGTH);
-    const telemetry = body.telemetry || {};
+    const telemetry = (body.telemetry && typeof body.telemetry === "object")
+      ? body.telemetry
+      : {};
 
     // 2.1 Autenticación segura y resolución de rol desde la base de datos (Zero-Trust)
-    let verifiedUserId: string | null = null;
-    let verifiedRole = "alumno";
+    const verifiedUserId = userData.user.id;
+    let verifiedRole = "";
     let verifiedUserName = "Usuario";
 
-    if (authHeader && authHeader.startsWith("Bearer ")) {
-      try {
-        const { data: userData } = await userClient.auth.getUser();
-        if (userData?.user?.id) {
-          verifiedUserId = userData.user.id;
-          const { data: profile } = await adminClient
-            .from("perfiles")
-            .select("rol, nombre_completo")
-            .or(`id.eq.${verifiedUserId},user_id.eq.${verifiedUserId}`)
-            .limit(1)
-            .maybeSingle();
+    const { data: profile, error: profileError } = await adminClient
+      .from("perfiles")
+      .select("rol, nombre_completo")
+      .or(`id.eq.${verifiedUserId},user_id.eq.${verifiedUserId}`)
+      .limit(1)
+      .maybeSingle();
 
-          if (profile?.rol) {
-            verifiedRole = profile.rol.toLowerCase().trim();
-          }
-          if (profile?.nombre_completo) {
-            verifiedUserName = profile.nombre_completo.trim().split(" ")[0] || "Usuario";
-          }
-        }
-      } catch (_e) {
-        // Fallback a rol visitante/alumno seguro ante error de verificación
-      }
+    if (profileError || !profile?.rol) {
+      return jsonResponse(
+        {
+          success: false,
+          assistant: "Umby",
+          error: "No se pudo validar el perfil de la sesión.",
+        },
+        401,
+        corsHeaders,
+      );
+    }
+
+    const rawRole = String(profile.rol).toLowerCase().trim();
+    if (profile?.nombre_completo) {
+      verifiedUserName = String(profile.nombre_completo).trim().split(" ")[0] || "Usuario";
     }
 
     // Normalización de rol verificado por servidor
     if (
-      verifiedRole === "superadmin" ||
-      verifiedRole === "super_admin" ||
-      verifiedRole === "admin" ||
-      verifiedRole === "administrador"
+      rawRole === "superadmin" ||
+      rawRole === "super_admin" ||
+      rawRole === "admin" ||
+      rawRole === "administrador"
     ) {
       verifiedRole = "super_admin";
-    } else if (verifiedRole === "coordinador" || verifiedRole === "coordinadora") {
+    } else if (rawRole === "coordinador" || rawRole === "coordinadora") {
       verifiedRole = "coordinador";
-    } else if (verifiedRole === "docente" || verifiedRole === "maestro" || verifiedRole === "profesor" || verifiedRole === "profesora") {
+    } else if (rawRole === "docente" || rawRole === "maestro" || rawRole === "profesor" || rawRole === "profesora") {
       verifiedRole = "profesor";
-    } else if (verifiedRole === "operador_inscripcion") {
+    } else if (rawRole === "operador_inscripcion") {
       verifiedRole = "operador_inscripcion";
-    } else {
+    } else if (rawRole === "alumno") {
       verifiedRole = "alumno";
+    }
+
+    if (!verifiedRole) {
+      return jsonResponse(
+        {
+          success: false,
+          assistant: "Umby",
+          error: "El perfil no tiene un rol válido para utilizar el asistente.",
+        },
+        403,
+        corsHeaders,
+      );
     }
 
     const role = verifiedRole;
@@ -173,20 +227,24 @@ serve(async (req: Request) => {
     const isTeacher = role === "profesor" || isSuperAdmin;
 
     // Módulo, error y contexto de usuario
-    const currentModule = (
+    const currentModule = String(
       body.currentModule ||
-      body.module ||
-      telemetry.currentModule ||
-      "general"
+        body.module ||
+        telemetry.currentModule ||
+        "general"
     )
       .toLowerCase()
-      .trim();
+      .trim()
+      .slice(0, 60);
 
-    const lastError = body.errorContext || body.lastError || telemetry.lastError || null;
+    const rawLastError = body.errorContext || body.lastError || telemetry.lastError || null;
+    const lastError = typeof rawLastError === "string" ? rawLastError.slice(0, 1000) : null;
     const userId = verifiedUserId;
-    const userName = verifiedUserName !== "Usuario"
-      ? verifiedUserName
-      : (body.userName || telemetry.userName || "Usuario");
+    const userName = (
+      verifiedUserName !== "Usuario"
+        ? verifiedUserName
+        : String(body.userName || telemetry.userName || "Usuario")
+    ).slice(0, 80);
 
     // 3. Consulta de tablas de Supabase aplicando estrictamente las políticas RLS
     // A) Guías operativas oficiales (filtradas por RLS según el rol del usuario conectado)
@@ -407,8 +465,8 @@ serve(async (req: Request) => {
       ? "Google Gemini (gemini-2.5-flash)"
       : "Manual Interactivo Local (sin envío a IA externa)";
 
-    return new Response(
-      JSON.stringify({
+    return jsonResponse(
+      {
         success: true,
         assistant: "Umby",
         role: "Manual Interactivo y Soporte Tecnico",
@@ -430,26 +488,16 @@ serve(async (req: Request) => {
             normalizedRole: role,
           },
         },
-      }),
-      {
-        headers: {
-          ...corsHeaders,
-          "Content-Type": "application/json",
-        },
-      }
+      },
+      200,
+      corsHeaders
     );
   } catch (error) {
-    return new Response(
-      JSON.stringify({
-        success: false,
-        assistant: "Umby",
-        error: (error as Error).message,
-        hint: "Verifique la conexión o contacte al administrador de UMBRAL.",
-      }),
-      {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      }
+    return safeServerErrorResponse(
+      "umby-assistant",
+      error,
+      corsHeaders,
+      "No se pudo procesar tu consulta con el asistente en este momento."
     );
   }
 });

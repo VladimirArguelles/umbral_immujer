@@ -9,6 +9,7 @@ import 'package:umbral_immujer/features/student/presentation/widgets/student_pay
 import 'package:umbral_immujer/features/student/presentation/widgets/student_receipt_dialogs.dart';
 import 'package:umbral_immujer/features/student/presentation/widgets/student_surveys_history_view.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
 /// Surveys and supply-contribution tab with filter between active, history, and payments.
@@ -92,7 +93,9 @@ class _StudentSurveysTabState extends State<StudentSurveysTab> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al responder encuesta: $e'),
+          content: Text(
+            ErrorSanitizer.withContext('Error al responder encuesta', e),
+          ),
           backgroundColor: AppTheme.errorRed,
         ),
       );
@@ -148,7 +151,9 @@ class _StudentSurveysTabState extends State<StudentSurveysTab> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Error al subir comprobante: $e'),
+          content: Text(
+            ErrorSanitizer.withContext('Error al subir comprobante', e),
+          ),
           backgroundColor: AppTheme.errorRed,
         ),
       );
@@ -236,7 +241,12 @@ class _StudentSurveysTabState extends State<StudentSurveysTab> {
                     color: AppTheme.errorRed,
                   ),
                   const SizedBox(height: 12),
-                  Text('Error al cargar encuestas: ${snapshot.error}'),
+                  Text(
+                    ErrorSanitizer.withContext(
+                      'Error al cargar encuestas',
+                      snapshot.error,
+                    ),
+                  ),
                   const SizedBox(height: 12),
                   ElevatedButton(
                     onPressed: () => setState(_refreshAll),

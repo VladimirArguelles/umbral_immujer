@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Opens a bottom sheet to request edits or withdrawal of an enrolled student.
 void showTeacherManageStudentSheet({
@@ -105,7 +106,12 @@ class _TeacherManageStudentSheetState
       if (!mounted) return;
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.errorRed),
+        SnackBar(
+          content: Text(
+            ErrorSanitizer.withContext('Error al actualizar la inscripción', e),
+          ),
+          backgroundColor: AppTheme.errorRed,
+        ),
       );
     }
   }
@@ -162,7 +168,12 @@ class _TeacherManageStudentSheetState
       if (!mounted) return;
       setState(() => _isSaving = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e'), backgroundColor: AppTheme.errorRed),
+        SnackBar(
+          content: Text(
+            ErrorSanitizer.withContext('Error al eliminar la inscripción', e),
+          ),
+          backgroundColor: AppTheme.errorRed,
+        ),
       );
     }
   }

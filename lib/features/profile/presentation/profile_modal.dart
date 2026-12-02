@@ -10,6 +10,7 @@ import 'package:umbral_immujer/features/profile/data/profile_repository.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/services/app_update_service.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
 class ProfileModal extends StatefulWidget {
@@ -99,7 +100,9 @@ class _ProfileModalState extends State<ProfileModal> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al verificar actualización: $e'),
+            content: Text(
+              ErrorSanitizer.withContext('Error al verificar actualización', e),
+            ),
             backgroundColor: AppTheme.errorRed,
             behavior: SnackBarBehavior.floating,
           ),
@@ -165,7 +168,9 @@ class _ProfileModalState extends State<ProfileModal> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al seleccionar imagen: $e'),
+            content: Text(
+              ErrorSanitizer.withContext('Error al seleccionar imagen', e),
+            ),
             backgroundColor: AppTheme.errorRed,
           ),
         );
@@ -276,7 +281,9 @@ class _ProfileModalState extends State<ProfileModal> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al actualizar el perfil: $e'),
+            content: Text(
+              ErrorSanitizer.withContext('Error al actualizar el perfil', e),
+            ),
             backgroundColor: AppTheme.errorRed,
           ),
         );
@@ -973,7 +980,10 @@ class _ProfileModalState extends State<ProfileModal> {
                       } catch (e) {
                         setDialogState(() {
                           isUpdating = false;
-                          dialogError = 'No se pudo actualizar: $e';
+                          dialogError = ErrorSanitizer.withContext(
+                            'No se pudo actualizar',
+                            e,
+                          );
                         });
                       }
                     },

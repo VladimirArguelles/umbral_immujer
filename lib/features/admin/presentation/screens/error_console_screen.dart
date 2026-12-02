@@ -8,6 +8,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:umbral_immujer/core/services/error_console_service.dart';
 import 'package:umbral_immujer/core/services/error_tracking_service.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Pantalla de consola de diagnóstico técnico en estilo terminal oscuro (#0F172A).
 /// Monitoriza de forma reactiva y exclusiva las excepciones del sistema (`system_exceptions`).
@@ -87,7 +88,10 @@ class _ErrorConsoleScreenState extends State<ErrorConsoleScreen> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString();
+          _errorMessage = ErrorSanitizer.withContext(
+            'No se pudieron cargar los registros',
+            e,
+          );
           _isLoading = false;
         });
       }
@@ -122,7 +126,12 @@ class _ErrorConsoleScreenState extends State<ErrorConsoleScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al ejecutar auditoría de seguridad: $e'),
+            content: Text(
+              ErrorSanitizer.withContext(
+                'Error al ejecutar auditoría de seguridad',
+                e,
+              ),
+            ),
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
@@ -210,7 +219,9 @@ class _ErrorConsoleScreenState extends State<ErrorConsoleScreen> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error al limpiar registros: $e'),
+            content: Text(
+              ErrorSanitizer.withContext('Error al limpiar registros', e),
+            ),
             backgroundColor: const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),

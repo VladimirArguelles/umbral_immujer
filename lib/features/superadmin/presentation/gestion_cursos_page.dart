@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
 class GestionCursosPage extends StatefulWidget {
@@ -87,7 +88,7 @@ class _GestionCursosPageState extends State<GestionCursosPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Error al cargar cursos: $e';
+          _errorMessage = ErrorSanitizer.withContext('Error al cargar cursos', e);
           _isLoading = false;
         });
       }
@@ -304,7 +305,10 @@ class _GestionCursosPageState extends State<GestionCursosPage> {
                 } catch (e) {
                   if (mounted) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Error al añadir: $e'), backgroundColor: AppTheme.errorRed),
+                      SnackBar(
+                        content: Text(ErrorSanitizer.withContext('Error al añadir', e)),
+                        backgroundColor: AppTheme.errorRed,
+                      ),
                     );
                   }
                 }
@@ -506,7 +510,10 @@ class _GestionCursosPageState extends State<GestionCursosPage> {
                 } catch (e) {
                   if (mounted) {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Error al actualizar: $e'), backgroundColor: AppTheme.errorRed),
+                      SnackBar(
+                        content: Text(ErrorSanitizer.withContext('Error al actualizar', e)),
+                        backgroundColor: AppTheme.errorRed,
+                      ),
                     );
                   }
                 }
@@ -884,7 +891,10 @@ onReorder: (oldIndex, newIndex) {
                   } catch (e) {
                     if (mounted) {
                       messenger.showSnackBar(
-                        SnackBar(content: Text('Error al guardar temas: $e'), backgroundColor: AppTheme.errorRed),
+                        SnackBar(
+                          content: Text(ErrorSanitizer.withContext('Error al guardar temas', e)),
+                          backgroundColor: AppTheme.errorRed,
+                        ),
                       );
                     }
                   }
@@ -933,7 +943,10 @@ onReorder: (oldIndex, newIndex) {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error al eliminar: $e'), backgroundColor: AppTheme.errorRed),
+            SnackBar(
+              content: Text(ErrorSanitizer.withContext('Error al eliminar', e)),
+              backgroundColor: AppTheme.errorRed,
+            ),
           );
         }
       }

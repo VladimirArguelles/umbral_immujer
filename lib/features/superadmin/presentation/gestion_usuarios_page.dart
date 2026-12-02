@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/widgets/app_user_avatar.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
@@ -89,7 +90,10 @@ class _GestionUsuariosPageState extends State<GestionUsuariosPage> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = 'Error al cargar usuarios: $e';
+          _errorMessage = ErrorSanitizer.withContext(
+            'Error al cargar usuarios',
+            e,
+          );
           _isLoading = false;
         });
       }
@@ -336,7 +340,9 @@ class _GestionUsuariosPageState extends State<GestionUsuariosPage> {
         if (mounted) {
           messenger.showSnackBar(
             SnackBar(
-              content: Text('Error al eliminar usuario: $e'),
+              content: Text(
+                ErrorSanitizer.withContext('Error al eliminar usuario', e),
+              ),
               backgroundColor: AppTheme.errorRed,
             ),
           );

@@ -1,7 +1,9 @@
 import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:umbral_immujer/core/services/error_console_service.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
+import 'package:umbral_immujer/src/core/utils/app_logger.dart';
 
 /// Modelo representativo de una excepción técnica registrada en la plataforma.
 class SystemExceptionItem {
@@ -53,9 +55,6 @@ class ErrorTrackingService {
   ErrorTrackingService._();
   static final ErrorTrackingService instance = ErrorTrackingService._();
 
-  DateTime? _lastNotifTime;
-  String? _lastNotifSignature;
-
   /// Proveedor desacoplado de la ruta activa del navegador
   static String Function()? currentRouteProvider;
 
@@ -65,18 +64,28 @@ class ErrorTrackingService {
       try {
         final route = currentRouteProvider!();
         if (route.isNotEmpty) return route;
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.warning(
+          'No se pudo obtener la ruta actual para registrar la excepción.',
+          tag: 'ERROR_TRACKING',
+          error: e,
+        );
+      }
     }
     return '/';
   }
 
   /// Extrae con precisión el archivo del proyecto y número de línea causante del fallo
-  static String extractSourceLocation(StackTrace? stackTrace, [FlutterErrorDetails? details]) {
+  static String extractSourceLocation(
+    StackTrace? stackTrace, [
+    FlutterErrorDetails? details,
+  ]) {
     if (stackTrace != null) {
       final lines = stackTrace.toString().split('\n');
       for (final line in lines) {
         if (line.contains('package:umbral_immujer/')) {
-          final match = RegExp(r'package:umbral_immujer/([^\s\)]+)').firstMatch(line);
+          final match = RegExp(r'package:umbral_immujer/([^\s\)]+)')
+              .firstMatch(line);
           if (match != null) {
             return 'lib/${match.group(1)}';
           }
@@ -85,7 +94,8 @@ class ErrorTrackingService {
       for (final line in lines) {
         final trimmed = line.trim();
         if (trimmed.startsWith('#0') || trimmed.startsWith('#1')) {
-          final match = RegExp(r'([a-zA-Z0-9_\/]+\.dart:\d+(?::\d+)?)').firstMatch(trimmed);
+          final match = RegExp(r'([a-zA-Z0-9_\/]+\.dart:\d+(?::\d+)?)')
+              .firstMatch(trimmed);
           if (match != null) {
             return match.group(1)!;
           }
@@ -134,9 +144,15 @@ class ErrorTrackingService {
     String severity = 'error',
     Map<String, dynamic>? metadata,
   }) async {
-    final currentRoute = metadata?['screen_route']?.toString() ?? getCurrentRoute();
-    final sourceLoc = metadata?['source_location']?.toString() ?? extractSourceLocation(stackTrace);
-    final fullRoute = module ?? metadata?['full_route']?.toString() ?? '$currentRoute • $sourceLoc';
+    final currentRoute =
+        metadata?['screen_route']?.toString() ?? getCurrentRoute();
+    final sourceLoc =
+        metadata?['source_location']?.toString() ??
+        extractSourceLocation(stackTrace);
+    final fullRoute =
+        module ??
+        metadata?['full_route']?.toString() ??
+        '$currentRoute • $sourceLoc';
     final resolvedSeverity = _normalizeSeverity(severity, error);
     final errorString = error?.toString() ?? 'Excepción no especificada';
     final stackString = stackTrace?.toString();
@@ -148,7 +164,13 @@ class ErrorTrackingService {
         error: errorString,
         causa: stackTrace,
       );
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warning(
+        'No se pudo registrar la excepción en el búfer local.',
+        tag: 'ERROR_TRACKING',
+        error: e,
+      );
+    }
 
     // 2. Prevenir ruido en telemetría y panel de Auditoría IA:
     // Los fallos transitorios de desconexión o conectividad a internet no son incidencias críticas del sistema
@@ -157,78 +179,50 @@ class ErrorTrackingService {
     }
 
     // 3. Persistencia en Supabase `system_exceptions` con protección anti-bucle
-    if (errorString.contains('system_exceptions') || errorString.contains('notificaciones')) {
+    if (errorString.contains('system_exceptions') ||
+        errorString.contains('notificaciones')) {
       return; // Prevenir bucles de recursión en la propia infraestructura de telemetría
     }
 
     try {
       final supabase = SupabaseConfig.client;
-      final userId = supabase.auth.currentUser?.id;
+      if (supabase.auth.currentUser == null) return;
 
-      // El campo 'module' de la tabla system_exceptions es VARCHAR(100)
-      final safeModule = fullRoute.length > 95 ? fullRoute.substring(0, 95) : fullRoute;
+      final safeModule = fullRoute.length > 95
+          ? fullRoute.substring(0, 95)
+          : fullRoute;
+      final safeError = errorString.length > 4000
+          ? errorString.substring(0, 4000)
+          : errorString;
+      final safeStack = stackString == null
+          ? null
+          : stackString.length > 12000
+          ? stackString.substring(0, 12000)
+          : stackString;
 
-      await supabase.from('system_exceptions').insert({
-        'severity': resolvedSeverity,
-        'module': safeModule,
-        'error_message': errorString,
-        'stack_trace': stackString,
-        'user_id': userId,
-        'metadata': {
-          'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
-          'reported_at': DateTime.now().toIso8601String(),
-          'full_route': fullRoute,
-          'screen_route': currentRoute,
-          'source_location': sourceLoc,
-          ...?metadata,
+      await supabase.rpc(
+        'registrar_excepcion_sistema',
+        params: {
+          'p_error_message': safeError,
+          'p_severity': resolvedSeverity,
+          'p_module': safeModule,
+          'p_stack_trace': safeStack,
+          'p_metadata': {
+            'platform': kIsWeb ? 'web' : defaultTargetPlatform.name,
+            'reported_at': DateTime.now().toIso8601String(),
+            'full_route': fullRoute,
+            'screen_route': currentRoute,
+            'source_location': sourceLoc,
+            ...?metadata,
+          },
         },
-      });
-
-      // 3. Crear notificación técnica específica e inmediata para el Super Admin
-      final isRenderFlex = errorString.contains('RenderFlex') ||
-          errorString.contains('overflowed') ||
-          (metadata?['is_render_error'] == true);
-
-      final signature = '$currentRoute:$sourceLoc:$errorString';
-      final now = DateTime.now();
-      final canNotify = _lastNotifTime == null ||
-          now.difference(_lastNotifTime!).inSeconds >= 3 ||
-          _lastNotifSignature != signature;
-
-      if (canNotify) {
-        _lastNotifTime = now;
-        _lastNotifSignature = signature;
-
-        final notifTitle = isRenderFlex
-            ? 'Fallo Renderizado: $currentRoute'
-            : 'Error Técnico: $currentRoute';
-
-        final notifMessage = isRenderFlex
-            ? 'Desbordamiento o fallo visual detectado en $sourceLoc'
-            : (errorString.length > 250 ? '${errorString.substring(0, 250)}...' : errorString);
-
-        try {
-          await supabase.from('notificaciones').insert({
-            'usuario_origen_id': userId,
-            'rol_destino': 'super_admin',
-            'titulo': notifTitle,
-            'mensaje': notifMessage,
-            'tipo': 'incidencia_operacion',
-            'datos': {
-              'modulo': fullRoute,
-              'ruta_completa': fullRoute,
-              'pantalla': currentRoute,
-              'ubicacion_codigo': sourceLoc,
-              'donde_esta_el_problema': 'Falla en $currentRoute • Código: $sourceLoc',
-              'que_debe_revisar': '$errorString\nUbicación: $sourceLoc\nPantalla: $currentRoute',
-              'severidad': resolvedSeverity,
-            },
-            'leido': false,
-          });
-        } catch (_) {}
-      }
+      );
     } catch (e) {
-      debugPrint('[ErrorTrackingService] Falla al persistir en Supabase system_exceptions: $e');
+      AppLogger.error(
+        'No se pudo persistir la excepción en system_exceptions.',
+        tag: 'ERROR_TRACKING',
+        error: e,
+      );
     }
   }
 
@@ -244,7 +238,8 @@ class ErrorTrackingService {
     String severity = 'error',
     Map<String, dynamic>? metadata,
   }) async {
-    final msg = reason ??
+    final msg =
+        reason ??
         (error != null
             ? error.toString()
             : 'Operación $operation en $table devolvió 0 filas afectadas (bloqueo por RLS o ID inexistente).');
@@ -267,7 +262,8 @@ class ErrorTrackingService {
   /// Captura y clasifica errores del árbol de widgets (FlutterError.onError)
   void captureWidgetError(FlutterErrorDetails details) {
     final errStr = details.exceptionAsString();
-    final isRenderFlex = errStr.contains('RenderFlex') ||
+    final isRenderFlex =
+        errStr.contains('RenderFlex') ||
         errStr.contains('overflowed') ||
         errStr.contains('paint') ||
         errStr.contains('layout');
@@ -275,8 +271,11 @@ class ErrorTrackingService {
     final severity = isRenderFlex ? 'critical' : 'error';
     final currentRoute = getCurrentRoute();
     final sourceLoc = extractSourceLocation(details.stack, details);
-    final contextDesc = details.context?.toString() ??
-        (isRenderFlex ? 'Fallo RenderFlex / Desbordamiento UI' : 'Error en Widget Tree');
+    final contextDesc =
+        details.context?.toString() ??
+        (isRenderFlex
+            ? 'Fallo RenderFlex / Desbordamiento UI'
+            : 'Error en Widget Tree');
 
     final fullRoute = '$currentRoute • $sourceLoc ($contextDesc)';
 
@@ -331,10 +330,14 @@ class ErrorTrackingService {
     }
 
     final errString = error.toString().toLowerCase();
-    if (errString.contains('renderflex') || errString.contains('fatal') || errString.contains('panic')) {
+    if (errString.contains('renderflex') ||
+        errString.contains('fatal') ||
+        errString.contains('panic')) {
       return 'critical';
     }
-    if (errString.contains('timeout') || errString.contains('warn') || errString.contains('offline')) {
+    if (errString.contains('timeout') ||
+        errString.contains('warn') ||
+        errString.contains('offline')) {
       return 'warning';
     }
     return 'error';

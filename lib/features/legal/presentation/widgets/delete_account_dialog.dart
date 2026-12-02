@@ -4,6 +4,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:umbral_immujer/features/legal/data/compliance_repository.dart';
 import 'package:umbral_immujer/features/legal/domain/legal_compliance_constants.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Diálogo de confirmación estricta para eliminar permanentemente la cuenta y todos los datos.
 class DeleteAccountDialog extends StatefulWidget {
@@ -59,7 +60,10 @@ class _DeleteAccountDialogState extends State<DeleteAccountDialog> {
       if (!mounted) return;
       setState(() {
         _isDeleting = false;
-        _errorMsg = e.toString().replaceFirst('Exception: ', '');
+        _errorMsg = ErrorSanitizer.toUserMessage(
+          e,
+          fallback: 'No se pudo completar la eliminación de la cuenta.',
+        );
       });
     }
   }

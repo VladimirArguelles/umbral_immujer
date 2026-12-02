@@ -12,6 +12,7 @@ import 'package:umbral_immujer/features/superadmin/presentation/widgets/general_
 import 'package:umbral_immujer/features/superadmin/presentation/widgets/general_settings_storage_security_sections.dart';
 import 'package:umbral_immujer/features/superadmin/presentation/widgets/general_settings_tokens.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/utils/responsive.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 import 'package:umbral_immujer/src/core/widgets/super_admin_nav_bar.dart';
@@ -88,7 +89,10 @@ class _ConfiguracionGeneralScreenState
       if (mounted) {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'Error al cargar la configuración general: $e';
+          _errorMessage = ErrorSanitizer.withContext(
+            'Error al cargar la configuración general',
+            e,
+          );
         });
       }
     }
@@ -104,7 +108,6 @@ class _ConfiguracionGeneralScreenState
       'max_file_size_mb_comprobante',
       'tasa_cambio_oficial',
       'dias_retencion_logs',
-      'limite_intentos_login',
     ];
     for (final key in controllerKeys) {
       final text =
@@ -173,7 +176,7 @@ class _ConfiguracionGeneralScreenState
       if (mounted) {
         showGeneralSettingsToast(
           context,
-          'Error al guardar en Supabase: $e',
+          ErrorSanitizer.withContext('Error al guardar configuración', e),
           isError: true,
         );
       }

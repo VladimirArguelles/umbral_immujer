@@ -13,6 +13,7 @@ import 'package:umbral_immujer/features/inscripciones/presentation/widgets/inscr
 import 'package:umbral_immujer/features/profile/presentation/profile_header_actions.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
@@ -150,7 +151,10 @@ class _InscripcionesPageState extends State<InscripcionesPage> {
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _errorMessage = 'No se pudo cargar la información de inscripciones: $e';
+        _errorMessage = ErrorSanitizer.withContext(
+          'No se pudo cargar la información de inscripciones',
+          e,
+        );
       });
     }
   }
@@ -203,7 +207,10 @@ class _InscripcionesPageState extends State<InscripcionesPage> {
       if (!mounted) return;
       setState(() => _isCheckingCedula = false);
       _showSnack(
-        'No se pudo verificar la cédula en este momento: $e',
+        ErrorSanitizer.withContext(
+          'No se pudo verificar la cédula en este momento',
+          e,
+        ),
         isError: true,
       );
     }
@@ -290,7 +297,10 @@ class _InscripcionesPageState extends State<InscripcionesPage> {
       if (!mounted) return;
       setState(() => _isSubmitting = false);
       _showSnack(
-        e.toString().replaceFirst('Exception: ', ''),
+        ErrorSanitizer.toUserMessage(
+          e,
+          fallback: 'No se pudo registrar la inscripción en este momento.',
+        ),
         isError: true,
       );
     }

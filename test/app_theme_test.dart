@@ -25,6 +25,6 @@ void main() {
       theme.textTheme.bodyMedium?.fontFamily,
       startsWith('PlusJakartaSans'),
     );
-    expect(theme.textTheme.headlineLarge?.fontSize, 32);
+    expect(theme.textTheme.headlineLarge?.fontSize, 28);
   });
 }

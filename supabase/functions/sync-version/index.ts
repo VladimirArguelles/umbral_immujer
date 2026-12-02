@@ -1,137 +1,184 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.0";
+import {
+  buildCorsHeaders,
+  isValidUuid,
+  jsonResponse,
+  rejectDisallowedOrigin,
+  safeServerErrorResponse,
+  timingSafeEqual,
+} from "../_shared/security.ts";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-deploy-token",
-  "Access-Control-Allow-Methods": "POST, GET, OPTIONS",
-};
+const SEMVER_REGEX = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
-serve(async (req) => {
+serve(async (req: Request) => {
+  const extraHeaders =
+    "authorization, x-client-info, apikey, content-type, x-deploy-token";
+  const corsHeaders = buildCorsHeaders(req, "POST, OPTIONS", extraHeaders);
+  const corsReject = rejectDisallowedOrigin(req, "POST, OPTIONS", extraHeaders);
+  if (corsReject) return corsReject;
+
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
-  const supabaseUrl = Deno.env.get("SUPABASE_URL");
-  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-  const deploySecret = Deno.env.get("DEPLOY_SECRET");
-
-  if (!supabaseUrl || !serviceRoleKey) {
-    return new Response(
-      JSON.stringify({
-        error: "Configuración incompleta: SUPABASE_URL o SUPABASE_SERVICE_ROLE_KEY ausente en el entorno.",
-      }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 500,
-      }
-    );
+  if (req.method !== "POST") {
+    return jsonResponse({ error: "Método no permitido." }, 405, corsHeaders);
   }
-
-  // 1. Verificación de Seguridad: Requiere Token de Despliegue secreto o JWT de Super Admin
-  const deployToken = req.headers.get("x-deploy-token");
-  const authHeader = req.headers.get("Authorization");
-  let authorized = false;
-
-  if (deploySecret && deployToken && deployToken === deploySecret) {
-    authorized = true;
-  } else if (authHeader && authHeader.startsWith("Bearer ")) {
-    try {
-      const userClient = createClient(supabaseUrl, anonKey, {
-        global: { headers: { Authorization: authHeader } },
-      });
-      const { data: userData } = await userClient.auth.getUser();
-      if (userData?.user?.id) {
-        const adminClient = createClient(supabaseUrl, serviceRoleKey);
-        const { data: profile } = await adminClient
-          .from("perfiles")
-          .select("rol")
-          .eq("id", userData.user.id)
-          .maybeSingle();
-
-        if (profile?.rol === "super_admin") {
-          authorized = true;
-        }
-      }
-    } catch (_e) {
-      authorized = false;
-    }
-  }
-
-  if (!authorized) {
-    return new Response(
-      JSON.stringify({
-        error: "Acceso denegado: Esta operación requiere permisos de Super Admin o un token de despliegue válido.",
-      }),
-      {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-        status: 403,
-      }
-    );
-  }
-
-  const adminClient = createClient(supabaseUrl, serviceRoleKey);
 
   try {
-    let targetVersion = "0.1.8";
-    let targetBuild = 9;
-    let targetNotes = "Optimización de responsividad móvil en asistente Umby, Consola de Diagnóstico, filtros y sincronización de incidencias en Notificaciones.";
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+    const deploySecret = Deno.env.get("DEPLOY_SECRET") ?? "";
 
-    if (req.method === "POST") {
+    if (!supabaseUrl || !serviceRoleKey) {
+      return jsonResponse(
+        { error: "Configuración de servidor incompleta." },
+        500,
+        corsHeaders,
+      );
+    }
+
+    const deployToken = req.headers.get("x-deploy-token") ?? "";
+    const authHeader = req.headers.get("Authorization") ?? "";
+    let authorized = false;
+
+    if (deploySecret && deployToken && timingSafeEqual(deployToken, deploySecret)) {
+      authorized = true;
+    } else if (authHeader.startsWith("Bearer ") && anonKey) {
       try {
-        const body = await req.json();
-        if (body?.version) targetVersion = String(body.version).trim();
-        if (body?.build) targetBuild = parseInt(String(body.build), 10) || targetBuild;
-        if (body?.notes) targetNotes = String(body.notes).trim();
-      } catch (_) {
-        // Usar valores predeterminados si no se envió body JSON
+        const userClient = createClient(supabaseUrl, anonKey, {
+          global: { headers: { Authorization: authHeader } },
+          auth: { persistSession: false },
+        });
+        const { data: userData } = await userClient.auth.getUser();
+        const uid = userData?.user?.id;
+        if (uid && isValidUuid(uid)) {
+          const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+            auth: { persistSession: false },
+          });
+          const { data: profile } = await adminClient
+            .from("perfiles")
+            .select("rol")
+            .or(`id.eq.${uid},user_id.eq.${uid}`)
+            .limit(1)
+            .maybeSingle();
+
+          if (profile?.rol === "super_admin") {
+            authorized = true;
+          }
+        }
+      } catch {
+        authorized = false;
       }
     }
 
-    // 1. Actualizar app_build_number
-    const { error: errBuild } = await adminClient.from("configuracion_general").upsert({
-      clave: "app_build_number",
-      valor: targetBuild,
-      descripcion: "Número entero de compilación de la última versión",
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "clave" });
-
-    if (errBuild) {
-      throw new Error(`Fallo al actualizar app_build_number: ${errBuild.message}`);
+    if (!authorized) {
+      return jsonResponse(
+        { error: "Acceso denegado: permisos insuficientes." },
+        403,
+        corsHeaders,
+      );
     }
 
-    // 2. Actualizar app_version_latest
-    const { error: errVersion } = await adminClient.from("configuracion_general").upsert({
-      clave: "app_version_latest",
-      valor: targetVersion,
-      descripcion: "Versión semántica más reciente publicada",
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "clave" });
-
-    if (errVersion) {
-      throw new Error(`Fallo al actualizar app_version_latest: ${errVersion.message}`);
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return jsonResponse({ error: "Cuerpo JSON inválido." }, 400, corsHeaders);
     }
 
-    // 3. Actualizar app_update_notes
-    const { error: errNotes } = await adminClient.from("configuracion_general").upsert({
-      clave: "app_update_notes",
-      valor: targetNotes,
-      updated_at: new Date().toISOString(),
-    }, { onConflict: "clave" });
+    const bodyData = body as Record<string, unknown>;
+    const rawVersion = typeof bodyData.version === "string"
+      ? bodyData.version.trim()
+      : "";
+    const rawBuild = bodyData.build;
+    const rawNotes = bodyData.notes === undefined
+      ? ""
+      : typeof bodyData.notes === "string"
+      ? bodyData.notes.trim()
+      : null;
 
-    if (errNotes) {
-      throw new Error(`Fallo al actualizar app_update_notes: ${errNotes.message}`);
+    if (rawVersion.length > 32 || !SEMVER_REGEX.test(rawVersion)) {
+      return jsonResponse(
+        { error: "Formato de versión inválido. Se espera X.Y.Z." },
+        400,
+        corsHeaders,
+      );
     }
 
-    return new Response(JSON.stringify({ success: true, version: targetVersion, build: targetBuild }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 200,
+    const buildIsInteger = typeof rawBuild === "number"
+      ? Number.isSafeInteger(rawBuild)
+      : typeof rawBuild === "string" && /^(0|[1-9]\d*)$/.test(rawBuild);
+    const targetBuild = buildIsInteger ? Number(rawBuild) : Number.NaN;
+
+    if (
+      !Number.isSafeInteger(targetBuild) ||
+      targetBuild <= 0 ||
+      targetBuild > 1000000
+    ) {
+      return jsonResponse(
+        { error: "El número de build debe ser un entero positivo válido." },
+        400,
+        corsHeaders,
+      );
+    }
+
+    if (rawNotes === null || rawNotes.length > 1000) {
+      return jsonResponse(
+        { error: "Las notas de versión no deben superar 1000 caracteres." },
+        400,
+        corsHeaders,
+      );
+    }
+
+    const adminClient = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false },
     });
+    const nowIso = new Date().toISOString();
+
+    const rows = [
+      {
+        clave: "app_build_number",
+        valor: targetBuild,
+        descripcion: "Número entero de compilación de la última versión",
+        updated_at: nowIso,
+      },
+      {
+        clave: "app_version_latest",
+        valor: rawVersion,
+        descripcion: "Versión semántica más reciente publicada",
+        updated_at: nowIso,
+      },
+    ];
+
+    if (rawNotes.length > 0) {
+      rows.push({
+        clave: "app_update_notes",
+        valor: rawNotes,
+        descripcion: "Notas de lanzamiento de la versión actual",
+        updated_at: nowIso,
+      });
+    }
+
+    const { error: upsertErr } = await adminClient
+      .from("configuracion_general")
+      .upsert(rows, { onConflict: "clave" });
+
+    if (upsertErr) {
+      return safeServerErrorResponse(
+        "sync-version",
+        upsertErr,
+        corsHeaders,
+        "No se pudo actualizar la configuración de versión.",
+      );
+    }
+
+    return jsonResponse(
+      { success: true, version: rawVersion, build: targetBuild },
+      200,
+      corsHeaders,
+    );
   } catch (err) {
-    return new Response(JSON.stringify({ error: String(err) }), {
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-      status: 500,
-    });
+    return safeServerErrorResponse("sync-version", err, corsHeaders);
   }
 });

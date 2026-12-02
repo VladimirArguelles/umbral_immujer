@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
 
 import 'auth_form_styles.dart';
@@ -104,7 +105,10 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = ErrorSanitizer.toUserMessage(
+            e,
+            fallback: 'No se pudo enviar el correo de recuperación.',
+          );
           _isLoading = false;
         });
       }
@@ -163,7 +167,10 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     } catch (e) {
       if (mounted) {
         setState(() {
-          _errorMessage = e.toString().replaceAll('Exception: ', '');
+          _errorMessage = ErrorSanitizer.toUserMessage(
+            e,
+            fallback: 'No se pudo restablecer la contraseña.',
+          );
           _isLoading = false;
         });
       }

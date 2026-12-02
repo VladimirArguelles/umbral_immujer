@@ -100,7 +100,7 @@ void main() {
       final html = HtmlReportGenerator.generateHtml(xssPayload);
 
       expect(html, isNot(contains('<script>alert')));
-      expect(html, contains('&lt;script&gt;alert(&quot;hack&quot;)&lt;/script&gt;'));
+      expect(html, contains('&lt;script&gt;alert(&quot;hack&quot;)&lt;&#47;script&gt;'));
       expect(html, contains('IMMUJER &amp; &quot;Alcaldía&quot;'));
       expect(html, contains('G-123&#39;45'));
       expect(html, contains('&lt;img src=x onerror=alert(1)&gt;'));

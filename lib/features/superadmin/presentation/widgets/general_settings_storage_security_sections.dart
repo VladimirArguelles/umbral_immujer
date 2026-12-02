@@ -34,8 +34,7 @@ class GeneralSettingsStorageSection extends StatelessWidget {
 
     return GeneralSettingsSectionCard(
       title: 'Gestión de Archivos y Almacenamiento',
-      subtitle:
-          'Límites de tamaño, formatos autorizados y optimización de comprobantes',
+      subtitle: 'Límites de tamaño, formatos autorizados y optimización de comprobantes',
       icon: Symbols.cloud_upload,
       accentColor: GeneralSettingsTokens.emerald,
       children: [
@@ -43,8 +42,7 @@ class GeneralSettingsStorageSection extends StatelessWidget {
           controller: controllers['max_file_size_mb_comprobante'],
           isModified: modifiedKeys.contains('max_file_size_mb_comprobante'),
           label: 'Tamaño Máximo de Comprobante de Pago',
-          helperText:
-              'Peso tope permitido al subir imágenes o PDFs desde el portal del alumno.',
+          helperText: 'Peso tope permitido al subir imágenes o PDFs desde el portal del alumno.',
           suffixText: 'Megabytes (MB)',
           icon: Symbols.inventory_2,
           isNumeric: true,
@@ -70,8 +68,7 @@ class GeneralSettingsStorageSection extends StatelessWidget {
         const SizedBox(height: 20),
         GeneralSettingsSwitchTile(
           title: 'Compresión Automática de Imágenes',
-          subtitle:
-              'Reduce el peso de capturas antes de la subida para ahorrar ancho de banda y almacenamiento.',
+          subtitle: 'Reduce el peso de capturas antes de la subida para ahorrar ancho de banda y almacenamiento.',
           icon: Symbols.compress,
           value: compresionActiva,
           activeColor: GeneralSettingsTokens.emerald,
@@ -267,7 +264,8 @@ class GeneralSettingsEnvironmentSection extends StatelessWidget {
 
     return GeneralSettingsSectionCard(
       title: 'Entorno del Sistema y Mantenimiento',
-      subtitle: 'Control de disponibilidad operacional y tasa cambiaria oficial',
+      subtitle:
+          'Control de disponibilidad operacional y tasa cambiaria oficial',
       icon: Symbols.tune,
       accentColor: GeneralSettingsTokens.amber,
       children: [
@@ -286,8 +284,7 @@ class GeneralSettingsEnvironmentSection extends StatelessWidget {
           controller: controllers['tasa_cambio_oficial'],
           isModified: modifiedKeys.contains('tasa_cambio_oficial'),
           label: 'Tasa de Cambio Oficial de Referencia (Bs / USD)',
-          helperText:
-              'Referencia oficial para el cálculo y auditoría de insumos en bolívares.',
+          helperText: 'Referencia oficial para el cálculo y auditoría de insumos en bolívares.',
           prefixText: 'Bs. ',
           icon: Symbols.currency_exchange,
           isNumeric: true,
@@ -308,7 +305,7 @@ class GeneralSettingsEnvironmentSection extends StatelessWidget {
   }
 }
 
-/// Log retention and failed login threshold security settings section.
+/// Log retention and Supabase Auth rate limit information section.
 class GeneralSettingsSecuritySection extends StatelessWidget {
   const GeneralSettingsSecuritySection({
     super.key,
@@ -325,8 +322,7 @@ class GeneralSettingsSecuritySection extends StatelessWidget {
   Widget build(BuildContext context) {
     return GeneralSettingsSectionCard(
       title: 'Seguridad y Registros de Auditoría',
-      subtitle:
-          'Políticas de retención de trazas y protección contra ataques de fuerza bruta',
+      subtitle: 'Retención de trazas y límite de autenticación configurado en Supabase',
       icon: Symbols.shield,
       accentColor: AppTheme.secondary,
       children: [
@@ -350,22 +346,16 @@ class GeneralSettingsSecuritySection extends StatelessWidget {
               onValueChanged('dias_retencion_logs', int.tryParse(val) ?? 90),
         ),
         const SizedBox(height: 16),
-        GeneralSettingsTextField(
-          controller: controllers['limite_intentos_login'],
-          isModified: modifiedKeys.contains('limite_intentos_login'),
-          label: 'Límite de Intentos Fallidos de Inicio de Sesión',
-          helperText:
-              'Número de fallos consecutivos antes de imponer bloqueo temporal.',
-          suffixText: 'intentos',
-          icon: Symbols.login,
-          isNumeric: true,
-          validator: (v) {
-            final n = int.tryParse(v ?? '');
-            if (n == null || n < 3) return 'Mínimo 3 intentos permitidos';
-            return null;
-          },
-          onChanged: (val) =>
-              onValueChanged('limite_intentos_login', int.tryParse(val) ?? 5),
+        Text(
+          'El proyecto configura 3 solicitudes de inicio de sesión por IP cada 5 minutos. '
+          'Supabase Auth puede permitir ráfagas y responde HTTP 429 al agotar su límite; '
+          'sincroniza este valor en Authentication > Rate Limits para producción. '
+          'No se bloquean cuentas por correo y los roles/RLS siguen aplicándose.',
+          style: GoogleFonts.plusJakartaSans(
+            color: GeneralSettingsTokens.textMuted,
+            fontSize: 12,
+            height: 1.4,
+          ),
         ),
       ],
     );

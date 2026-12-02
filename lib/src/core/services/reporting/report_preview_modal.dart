@@ -5,6 +5,7 @@ import 'package:material_symbols_icons/symbols.dart';
 import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 import 'package:umbral_immujer/core/services/error_console_service.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'excel_report_generator.dart';
 import 'html_report_generator.dart';
 import 'pdf_report_generator.dart';
@@ -216,7 +217,10 @@ class _ReportPreviewModalState extends State<ReportPreviewModal> {
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error al imprimir: $e'), backgroundColor: Colors.redAccent),
+          SnackBar(
+            content: Text(ErrorSanitizer.withContext('Error al imprimir', e)),
+            backgroundColor: Colors.redAccent,
+          ),
         );
       }
     } finally {

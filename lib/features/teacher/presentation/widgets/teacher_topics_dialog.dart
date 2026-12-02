@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 /// Opens the course syllabus topics modal allowing teachers to propose topic changes.
 void showTeacherTopicsDialog({
@@ -117,7 +118,9 @@ class _TeacherTopicsDialogState extends State<_TeacherTopicsDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        SnackBar(
+          content: Text(ErrorSanitizer.withContext('Error al guardar temas', e)),
+        ),
       );
     }
   }
@@ -165,7 +168,9 @@ class _TeacherTopicsDialogState extends State<_TeacherTopicsDialog> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Error: $e')),
+        SnackBar(
+          content: Text(ErrorSanitizer.withContext('Error al eliminar tema', e)),
+        ),
       );
     }
   }

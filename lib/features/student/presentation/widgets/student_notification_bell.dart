@@ -7,6 +7,7 @@ import 'package:umbral_immujer/features/student/data/student_repository.dart';
 import 'package:umbral_immujer/features/student/domain/student_models.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/utils/app_logger.dart';
 import 'package:umbral_immujer/src/core/utils/formatters.dart';
 
 /// Interactive notification bell with real-time updates for active surveys.
@@ -87,7 +88,11 @@ class _StudentNotificationBellState extends State<StudentNotificationBell> {
           )
           .subscribe();
     } catch (e) {
-      debugPrint('[StudentNotificationBell] Error al suscribir a Realtime: $e');
+      AppLogger.warning(
+        'No se pudo suscribir a notificaciones en tiempo real.',
+        tag: 'STUDENT_NOTIFICATIONS',
+        error: e,
+      );
     }
   }
 
@@ -192,7 +197,11 @@ class _StudentNotificationBellState extends State<StudentNotificationBell> {
 
       _hasInitialLoaded = true;
     } catch (e) {
-      debugPrint('[StudentNotificationBell] Error al cargar encuestas: $e');
+      AppLogger.warning(
+        'No se pudieron cargar las encuestas pendientes.',
+        tag: 'STUDENT_NOTIFICATIONS',
+        error: e,
+      );
     }
   }
 

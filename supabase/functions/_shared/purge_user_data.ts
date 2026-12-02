@@ -87,6 +87,10 @@ export async function purgeUserDataAndStorage(
   adminClient: SupabaseClient,
   targetUserId: string
 ): Promise<PurgeSummary> {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetUserId)) {
+    throw new Error("Identificador de usuario inválido.");
+  }
+
   const avatarPaths = new Set<string>();
   const comprobantePaths = new Set<string>();
   const justificativoPaths = new Set<string>();
@@ -191,7 +195,8 @@ export async function purgeUserDataAndStorage(
 
   const { error: deleteAuthErr } = await adminClient.auth.admin.deleteUser(targetUserId);
   if (deleteAuthErr) {
-    throw new Error(`No se pudo eliminar la credencial de acceso: ${deleteAuthErr.message}`);
+    console.error("[purgeUserDataAndStorage:deleteUser]", deleteAuthErr);
+    throw new Error("No se pudo eliminar la credencial de acceso.");
   }
 
   return {
