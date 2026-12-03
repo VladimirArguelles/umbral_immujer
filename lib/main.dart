@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -9,6 +11,7 @@ import 'features/teacher/data/attendance_offline_service.dart';
 import 'src/core/config/supabase_config.dart';
 import 'src/core/services/online_user_presence_service.dart';
 import 'src/core/services/push_notification_service.dart';
+import 'src/core/services/web_update_service.dart';
 import 'src/core/theme/app_theme.dart';
 
 Future<void> main() async {
@@ -59,8 +62,37 @@ Future<void> main() async {
   runApp(const UmbralApp());
 }
 
-class UmbralApp extends StatelessWidget {
+class UmbralApp extends StatefulWidget {
   const UmbralApp({super.key});
+
+  @override
+  State<UmbralApp> createState() => _UmbralAppState();
+}
+
+class _UmbralAppState extends State<UmbralApp> {
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          unawaited(
+            WebUpdateService.instance.initialize(
+              navigatorKey: rootNavigatorKey,
+            ),
+          );
+        }
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    if (kIsWeb) {
+      WebUpdateService.instance.dispose();
+    }
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

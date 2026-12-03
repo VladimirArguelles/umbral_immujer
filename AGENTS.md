@@ -16,7 +16,7 @@ Al recibir cualquier petición, consulta o tarea, el sistema debe operar obligat
 - **Estructura de carpetas, patrones feature-first o refactorización global:** -> Activar `architect-agent.md`.
 
 ### Ciclo de Validación Obligatorio (QA Hand-off)
-Al finalizar cualquier implementación realizada por un rol especialista, se activa automáticamente **`qa-inspector-agent.md`** para ejecutar la verificación del checklist del protocolo (`flutter analyze`, revisión de tokens de diseño semánticos, ausencia absoluta de credenciales y compilación web en `docs/` si aplica) antes de dar la tarea por terminada.
+Al finalizar cualquier implementación realizada por un rol especialista, se activa automáticamente **`qa-inspector-agent.md`** para ejecutar la verificación del checklist del protocolo (`flutter analyze`, revisión de tokens de diseño semánticos, ausencia absoluta de credenciales y verificación de no generar `docs/`) antes de dar la tarea por terminada.
 
 ---
 
@@ -51,27 +51,28 @@ Dart y Supabase con la máxima calidad y eficiencia.
 - **Una Tarea a la Vez:** Trabaja en un solo hito o archivo a la vez. No intentes programar múltiples funciones complejas en un solo paso.
 - **Directorio Restringido:** Opera estrictamente dentro del directorio raíz del proyecto. No accedas ni indexes archivos del sistema operativo ajenos a la app.
 - **Sin Datos de Ejemplo en Diseños:** Cuando se indique crear, actualizar o modificar un diseño o interfaz gráfica, NUNCA colocar ningún dato ficticio, mock ni ejemplo quemado. Implementar exclusivamente la estructura real y limpia conectada a los datos reales o estados vacíos correspondientes.
-- **Compilación y Despliegue Dual Obligatorio (Web + Android OTA):**
-  - Siempre que se realice cualquier modificación en archivos `.dart` (widgets, pantallas, estilos o lógica) o en `pubspec.yaml` y se solicite compilar o desplegar:
-    1. **Incrementar versión:** Incrementar automáticamente en `+1` el *build number* en `pubspec.yaml` (ej. `0.1.6+7` -> `0.1.6+8`) para que la app Android detecte la actualización.
-    2. **Compilar Web:** `flutter build web --release --base-href "/umbral_immujer/" --output docs --dart-define-from-file=.env`.
-    3. **Compilar APK Nativo:** `flutter build apk --release --dart-define-from-file=.env`.
-    4. **Publicar Actualización OTA:** Ejecutar `npm --prefix scripts run deploy:ota` para subir el APK a Supabase Storage (`app-updates`), generar `version.json` con hash SHA-256 y sincronizar `app_build_number` en `configuracion_general`.
-    5. **Versionado Git:** `git add docs/ pubspec.yaml .agents/ <archivos-modificados>`, commit y push a `main` asegurando que `.env`, `.env.deploy` y `*.apk` nunca se incluyan en el repositorio.
+- **Flujo Maestro de Publicación (Cloudflare Pages Web + GitHub Releases APK):**
+  - Siempre que se solicite *"publicar una nueva versión"*:
+    1. **Web (Cloudflare Pages):** Se despliega automáticamente en Cloudflare Pages al hacer `git push` a `main`. Está estrictamente prohibido crear o volver a generar la carpeta `docs/`.
+    2. **Incrementar versión:** Incrementar `versionName` y `buildNumber` en `pubspec.yaml` (ej. `0.1.7+30` -> `0.1.8+31`).
+    3. **Compilar APK Nativo:** Compilar con `flutter build apk --release --dart-define-from-file=.env` (salida estándar en `build/app/outputs/apk/release/app-release.apk` y espejo en `build/app/outputs/flutter-apk/app-release.apk`), verificando que `android/key.properties` y `android/app/build.gradle.kts` no se alteren.
+    4. **Publicar APK (GitHub Releases):** Publicar mediante `gh release create v[NUEVA_VERSION] build/app/outputs/apk/release/app-release.apk --title "Versión [NUEVA_VERSION]" --notes "Actualización de la aplicación"`.
+    5. **Sincronizar avisos (Web + Móvil):** Actualizar la configuración de versión correspondiente y generar el comando SQL `UPDATE` (o `INSERT ... ON CONFLICT`) para `public.configuracion_general` en Supabase con la nueva versión, URL directa del release y hash SHA-256 (sin exponer llaves privadas).
+    6. **Versionado Git:** `git add pubspec.yaml .agents/ <archivos-modificados>`, commit y push a `main` asegurando que `/build/`, `*.apk`, `.env`, `.env.deploy`, `android/key.properties` y `*.jks` nunca se incluyan en el repositorio.
 - **Validación Obligatoria antes de Git:** Antes de realizar cualquier commit o push, ejecuta obligatoriamente `flutter pub get` seguido de `flutter analyze`. Si el analizador reporta errores o advertencias (warnings), tienes prohibido hacer el commit hasta corregirlos.
-- **Flujo mínimo de publicación en GitHub:** Cuando la tarea requiera dejar el proyecto actualizado en remoto, se debe ejecutar el flujo dual completo:
+- **Flujo mínimo de publicación en GitHub / Cloudflare Pages:** Cuando la tarea requiera publicar una nueva versión en remoto:
   - `flutter pub get`
   - `flutter analyze`
-  - Incrementar build number (+1) en `pubspec.yaml`
-  - `flutter build web --release --base-href "/umbral_immujer/" --output docs --dart-define-from-file=.env`
+  - Incrementar `versionName` y `buildNumber` en `pubspec.yaml`
   - `flutter build apk --release --dart-define-from-file=.env`
-  - `npm --prefix scripts run deploy:ota`
+  - `gh release create v[NUEVA_VERSION] build/app/outputs/apk/release/app-release.apk --title "Versión [NUEVA_VERSION]" --notes "Actualización de la aplicación"`
+  - Generar comando SQL `UPDATE` para `configuracion_general` en Supabase
   - `git status --short`
   - `git add <ruta(s) modificadas>`
   - `git commit -m "<mensaje claro>"`
   - `git push origin main`
   - Si hay cambios ajenos no relacionados, no se mezclarán ni sobrescribirán; solo se subirán los archivos de la tarea actual.
-- **Gestión de Git y Despliegue en `main`:** Trabaja ordenadamente en ramas de desarrollo o características, y tras validar y compilar en `docs`, sincroniza y sube los cambios al repositorio remoto de GitHub actualizando la rama `main` para que la compilación de GitHub Pages se publique de inmediato.
+- **Gestión de Git y Despliegue en `main`:** Trabaja ordenadamente en ramas de desarrollo o características, y tras validar, sincroniza y sube los cambios al repositorio remoto de GitHub actualizando la rama `main` para que Cloudflare Pages despliegue la versión web automáticamente.
 
 # 4. Manejo de Errores y Límites de Iteración (Bucles Autónomos)
 - **Límite de Pasos:** Tienes un límite máximo de **5 iteraciones autónomas** por comando o tarea. Si no logras resolver el problema en ese rango, detén tu ejecución.

@@ -24,7 +24,7 @@ El agente debe trabajar siempre bajo estos principios:
 - Material 3
 - Supabase (Auth, Base de Datos, Storage, RLS)
 - Modelo feature-first con archivos de dominio, datos y presentación
-- Web estática publicada en `docs/` para GitHub Pages
+- Web desplegada automáticamente en Cloudflare Pages al hacer `git push` (prohibido usar `docs/`)
 
 ### 2.2. Estructura relevante del proyecto
 - `lib/main.dart`
@@ -41,8 +41,7 @@ El agente debe trabajar siempre bajo estos principios:
 - `lib/src/core/` — utilidades compartidas, tema y configuración
 - `lib/src/features/auth/` — autenticación y perfil de usuario
 - `supabase/migrations/` — esquema y cambios de base de datos
-- `docs/` — salida compilada para web
-- `web/` — configuración web
+- `web/` — configuración web (Cloudflare Pages)
 - `pubspec.yaml` — dependencias del proyecto
 
 ### 2.3. Fuentes de verdad
@@ -129,7 +128,7 @@ Nunca inventes columnas, rutas, funciones, estados o contratos. Si no lo has ver
 
 ---
 
-## 6. Pipeline obligatorio de validación
+## 6. Pipeline obligatorio de validación y Flujo Maestro de Publicación
 
 ### 6.1. Verificación mínima requerida
 Antes de cerrar una tarea o dejarla lista para revisión:
@@ -137,79 +136,33 @@ Antes de cerrar una tarea o dejarla lista para revisión:
 2. `flutter analyze`
 3. Si la tarea toca lógica de negocio o widgets relevantes, ejecutar tests específicos o `flutter test` cuando sea viable.
 
-### 6.2. Compilación web obligatoria
-Cuando se modifica la app o se trabaja en UI, se debe actualizar la salida Web en `docs/` usando:
+### 6.2. Flujo Maestro de Publicación (regla fija al solicitar "publicar una nueva versión")
+Cada vez que el usuario solicite *"publicar una nueva versión"*, es obligatorio ejecutar el siguiente **Flujo Maestro de Publicación**:
 
-```powershell
-flutter build web --release --output=docs --base-href="/umbral_immujer/" --dart-define-from-file=.env
-```
+1. **Despliegue Web (Cloudflare Pages):**
+   - La versión web se despliega automáticamente en Cloudflare Pages al hacer `git push` a `main`.
+   - **Prohibición estricta:** Está estrictamente prohibido crear, compilar hacia o volver a generar la carpeta `docs/`.
 
-Esto garantiza que la versión web del proyecto siga sincronizada con el repositorio y con la publicación en GitHub Pages.
+2. **Compilación de APK Android:**
+   - Incrementar siempre `versionName` y `buildNumber` en `pubspec.yaml` (ej. `1.0.2+3` → `1.0.3+4`).
+   - Compilar únicamente con `flutter build apk --release --dart-define-from-file=.env` (requerido por `lib/src/core/config/supabase_config.dart` para inyectar las variables públicas de Supabase sin hardcoding), manteniendo la salida estándar en `build/app/outputs/apk/release/app-release.apk` (y su espejo en `build/app/outputs/flutter-apk/app-release.apk`).
+   - Verificar que la firma de release (`android/key.properties`, `android/app/release-keystore.jks` y `android/app/build.gradle.kts`) no se altere para permitir actualizaciones sobre instalaciones existentes.
 
-### 6.3. Inmutabilidad de versión y exclusión de binarios
-- Está estrictamente prohibido modificar `version:` en `pubspec.yaml` (versión semántica o build number) durante compilaciones rutinarias, cambios UI/UX o despliegues de parches.
-- La versión solo puede cambiar por orden explícita del arquitecto para un hito mayor. No se debe cambiar la versión para evitar o forzar notificaciones de actualización por cambios menores.
-- `.gitignore` debe excluir permanentemente `build/` en cualquier nivel y todos los archivos `*.apk`.
-- Nunca ejecutar `git add` ni incluir en un commit `app-release.apk` u otros APK. El APK se distribuye únicamente mediante GitHub Releases.
+3. **Publicación automática del APK (GitHub Releases):**
+   - Verificar en terminal que GitHub CLI esté autenticado (`gh auth status`) y publicar el binario compilado usando GitHub CLI:
+     ```powershell
+     gh release create v[NUEVA_VERSION] build/app/outputs/apk/release/app-release.apk --title "Versión [NUEVA_VERSION]" --notes "Actualización de la aplicación"
+     ```
 
-### 6.4. Pipeline dual de compilación y publicación
-Cuando se solicite compilar o desplegar cambios de Umbral_Immujer hacia GitHub, ejecutar la secuencia completa en PowerShell y en este orden. No publicar solo uno de los destinos:
+4. **Sincronización de avisos de actualización (Web + Móvil):**
+   - Actualizar la configuración correspondiente (`version.json` en el build web de Cloudflare Pages y la configuración de versión) con la nueva versión y la URL directa del APK en GitHub Releases (`https://github.com/VladimirArguelles/umbral_immujer/releases/download/v[NUEVA_VERSION]/app-release.apk`) para que el aviso salte en los celulares Android y en la web de Cloudflare.
+   - Dado que el control de versiones móvil en `AppUpdateService` consulta la tabla `public.configuracion_general` en Supabase (`app_version_latest`, `app_build_number`, `app_apk_url`, `app_apk_sha256`, `app_update_notes`, `app_update_mandatory`) —con respaldo secundario en GitHub Releases vía `UpdateService`—, generar el comando SQL `UPDATE` (o `INSERT ... ON CONFLICT`) listo para ejecutar en el SQL Editor con la nueva versión, URL directa del release y el hash SHA-256 del APK compilado (sin exponer llaves privadas ni credenciales).
 
-1. **Web / GitHub Pages** — generar `docs/`:
-
-   ```powershell
-   flutter build web --release --output=docs --base-href="/umbral_immujer/" --dart-define-from-file=.env
-   if ($LASTEXITCODE -ne 0) { throw "Falló la compilación web." }
-   ```
-
-2. **Android Release** — compilar el APK sin modificar `pubspec.yaml`:
-
-   ```powershell
-   flutter build apk --release
-   if ($LASTEXITCODE -ne 0) { throw "Falló la compilación Android." }
-   ```
-
-3. **GitHub Release `latest-build`** — comprobar autenticación y crear el release si aún no existe. Si `gh auth status` falla, detener la publicación e informar que GitHub CLI no está autenticado o disponible.
-
-   ```powershell
-   gh auth status
-   if ($LASTEXITCODE -ne 0) { throw "Autentica GitHub CLI con gh auth login antes de publicar." }
-
-   gh release view latest-build
-   if ($LASTEXITCODE -ne 0) {
-     gh release create latest-build --title "UMBRAL Latest Build" --notes "Compilación continua automática"
-     if ($LASTEXITCODE -ne 0) { throw "No se pudo crear el release latest-build." }
-   }
-
-   gh release upload latest-build build/app/outputs/flutter-apk/app-release.apk --clobber
-   if ($LASTEXITCODE -ne 0) { throw "No se pudo subir o sobrescribir el APK en GitHub Releases." }
-   ```
-
-   GitHub Releases es el único destino permitido para el binario Android. `--clobber` reemplaza el APK del release fijo; no crear tags variables ni subir APKs al historial Git.
-
-4. **Sincronización Web en Git** — revisar el estado y agregar exclusivamente `docs/` y las rutas de código fuente modificadas por la tarea. Luego crear un commit claro y publicar en `main`:
-
-Reglas obligatorias:
-- Ejecutar `git status --short` antes de preparar el commit y confirmar que no se incluyan cambios ajenos.
-- Ejecutar `git add docs/` y `git add <rutas de código fuente modificadas>` de forma explícita; nunca usar `git add .` ni agregar `build/` o APKs.
-- Crear el commit y ejecutar `git push origin main` solo después de completar ambas compilaciones y la publicación del APK.
+### 6.3. Control de versión, exclusión de binarios y staging
+- `.gitignore` debe excluir permanentemente `/build/`, `build/`, `*.apk`, `.env`, `.env.deploy`, `android/key.properties` y archivos `*.jks`.
+- Nunca ejecutar `git add` ni incluir en un commit `app-release.apk`, otros APK, llaves de firma ni la carpeta `docs/`.
+- Hacer `git add` explícito solo de las rutas fuente o configuración modificadas y relevantes para la tarea; nunca usar `git add .`.
 - Si existen cambios locales ajenos que pudieran ser sobrescritos o mezclados, detenerse y solicitar confirmación.
-
-Ejemplo de sincronización Git:
-
-```powershell
-git status --short
-git add docs/
-# Agregar explícitamente solo las rutas de código fuente o configuración modificadas por la tarea:
-git add <ruta1> <ruta2>
-git commit -m "tipo(scope): descripción clara del cambio"
-git push origin main
-```
-
-### 6.5. Control de versión y staging
-- Hacer `git add` solo de las rutas modificadas y relevantes para la tarea.
-- No hacer stage global ni sobrescribir cambios ajenos.
-- Si hay cambios no relacionados en el repositorio, no tocarlos ni mezclarlos.
 
 ---
 
@@ -258,7 +211,9 @@ Si se requiere dejar contexto técnico para un relevo, se debe documentar en un 
 - [ ] No he introducido secretos o credenciales.
 - [ ] He ejecutado `flutter pub get`.
 - [ ] He ejecutado `flutter analyze`.
-- [ ] Si corresponde, he actualizado la compilación web en `docs/`.
+- [ ] He verificado que no exista ni se haya generado la carpeta `docs/`.
+- [ ] Si se solicitó publicar una nueva versión, he cumplido el Flujo Maestro de Publicación (Cloudflare Web + APK release + GitHub Releases + sincronización de avisos / SQL Supabase sin exponer llaves).
+- [ ] He verificado que `/build/`, `*.apk`, `.env`, `android/key.properties` y `*.jks` no se incluyan en el commit.
 - [ ] He verificado que las dependencias relevantes en `pubspec.yaml` (especialmente `supabase_flutter` y plugins nativos) se mantengan en sus versiones más recientes compatibles con Flutter y Kotlin.
 - [ ] He revisado que los cambios sean limpios y no mezclen trabajo ajeno.
 

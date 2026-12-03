@@ -1,5 +1,5 @@
 # Instrucciones del proyecto
 
-- Después de una compilación de Flutter, actualiza los archivos web publicados ejecutando `flutter build web --base-href /umbral_immujer/ --output docs`.
-- Publica los cambios relacionados con la tarea y la salida actualizada de `docs/` en `origin` (`https://github.com/VladimirArguelles/umbral_immujer.git`), rama `main`.
-- Antes de publicar, verifica que la compilación no incluya cambios locales ajenos a la tarea. No incluyas ni sobrescribas esos cambios; si no puedes aislarlos con seguridad, solicita confirmación.
+- La versión web se despliega automáticamente en Cloudflare Pages al hacer `git push` a `main`. Está estrictamente prohibido crear o generar la carpeta `docs/`.
+- Para publicar una nueva versión del APK, sigue el **Flujo Maestro de Publicación** definido en `AI_PROTOCOL.md` (incrementar `versionName` y `buildNumber` en `pubspec.yaml`, compilar con `flutter build apk --release --dart-define-from-file=.env`, publicar con `gh release create` y sincronizar avisos / SQL en Supabase).
+- Antes de publicar, verifica que no se incluyan cambios locales ajenos a la tarea, ni binarios (`*.apk`, `/build/`) ni llaves de firma (`android/key.properties`, `*.jks`).

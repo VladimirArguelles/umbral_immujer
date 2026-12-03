@@ -30,10 +30,10 @@ migrate_working_dir/
 .flutter-plugins-dependencies
 .pub-cache/
 .pub/
+/build/
 build/
 *.apk
 **/*.apk
-docs/*.apk
 /coverage/
 
 # Symbolication related
@@ -64,8 +64,12 @@ supabase/.temp/
 node_modules/
 scripts/node_modules/
 
+# Cloudflare / Wrangler
+.wrangler/
+
 # Firma digital Android
 android/key.properties
+*.jks
 android/app/*.jks
 android/app/*.b64
 android/app/*.keystore

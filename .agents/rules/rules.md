@@ -16,7 +16,7 @@ Al recibir cualquier petición o requerimiento, el sistema debe actuar a través
 - **Estructura de carpetas, patrones feature-first o refactorización global:** -> Activar `architect-agent.md`.
 
 ### Ciclo de Validación Obligatorio (QA Hand-off)
-Al finalizar cualquier implementación técnica realizada por un rol especialista, se activa de forma automática `qa-inspector-agent.md` para ejecutar la verificación exhaustiva del checklist del protocolo (`flutter analyze`, revisión de tokens de diseño semánticos, ausencia absoluta de credenciales y compilación web en `docs/` si aplica) antes de dar la tarea por terminada.
+Al finalizar cualquier implementación técnica realizada por un rol especialista, se activa de forma automática `qa-inspector-agent.md` para ejecutar la verificación exhaustiva del checklist del protocolo (`flutter analyze`, revisión de tokens de diseño semánticos, ausencia absoluta de credenciales y verificación de no generar `docs/`) antes de dar la tarea por terminada.
 
 ---
 
@@ -50,9 +50,9 @@ Dart y Supabase con la máxima calidad y eficiencia.
 - **Una Tarea a la Vez:** Trabaja en un solo hito o archivo a la vez. No intentes programar múltiples funciones complejas en un solo paso.
 - **Directorio Restringido:** Opera estrictamente dentro del directorio raíz del proyecto. No accedas ni indexes archivos del sistema operativo ajenos a la app.
 - **Sin Datos de Ejemplo en Diseños:** Cuando se indique crear, actualizar o modificar un diseño o interfaz gráfica, NUNCA colocar ningún dato ficticio, mock ni ejemplo quemado. Implementar exclusivamente la estructura real y limpia conectada a los datos reales o estados vacíos correspondientes.
-- **Compilación Web Obligatoria en `docs`:** Siempre que se realice cualquier modificación o desarrollo en el proyecto que impacte Flutter o UI, compila obligatoriamente la versión Web en la carpeta `docs` (`flutter build web --release --base-href "/umbral_immujer/" --output docs --dart-define-from-file=.env`) para mantener actualizado y sincronizado GitHub Pages.
+- **Despliegue Web Automático (Cloudflare Pages):** La versión web se despliega automáticamente en Cloudflare Pages al hacer `git push` a `main`. Está estrictamente prohibido crear o volver a generar la carpeta `docs/`.
 - **Validación Obligatoria antes de Git:** Antes de realizar cualquier commit o push, ejecuta obligatoriamente `flutter pub get` seguido de `flutter analyze`. Si el analizador reporta errores o advertencias (warnings), tienes prohibido hacer el commit hasta corregirlos.
-- **Gestión de Git y Despliegue en `main`:** Trabaja ordenadamente en ramas de desarrollo o características, y tras validar y compilar en `docs`, sincroniza y sube los cambios al repositorio remoto de GitHub actualizando la rama `main` para que la compilación de GitHub Pages se publique de inmediato.
+- **Gestión de Git y Despliegue en `main`:** Trabaja ordenadamente en ramas de desarrollo o características, y tras validar, sincroniza y sube los cambios al repositorio remoto de GitHub actualizando la rama `main` para que Cloudflare Pages despliegue la aplicación web automáticamente.
 
 # 4. Manejo de Errores y Límites de Iteración (Bucles Autónomos)
 - **Límite de Pasos:** Tienes un límite máximo de **5 iteraciones autónomas** por comando o tarea. Si no logras resolver el problema en ese rango, detén tu ejecución.

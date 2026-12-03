@@ -1,4 +1,4 @@
-import 'dart:typed_data';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -9,6 +9,7 @@ import 'package:umbral_immujer/features/legal/presentation/widgets/delete_accoun
 import 'package:umbral_immujer/features/profile/data/profile_repository.dart';
 import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/services/app_update_service.dart';
+import 'package:umbral_immujer/src/core/services/web_update_service.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
 import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
@@ -128,6 +129,15 @@ class _ProfileModalState extends State<ProfileModal> {
 
   Future<void> _loadAppInfo() async {
     try {
+      if (kIsWeb && WebUpdateService.instance.loadedDisplayVersion.isNotEmpty) {
+        if (mounted) {
+          setState(() {
+            _appName = 'Umbral';
+            _appVersion = WebUpdateService.instance.loadedDisplayVersion;
+          });
+        }
+        return;
+      }
       final info = await PackageInfo.fromPlatform();
       if (mounted) {
         setState(() {

@@ -31,7 +31,10 @@ import 'package:umbral_immujer/src/features/auth/presentation/login_screen.dart'
 import 'package:umbral_immujer/src/features/auth/presentation/register_screen.dart';
 import 'package:umbral_immujer/src/features/auth/presentation/reset_password_screen.dart';
 
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
+
 final GoRouter appRouter = GoRouter(
+  navigatorKey: rootNavigatorKey,
   initialLocation: '/',
   refreshListenable: _AuthStateNotifier(),
   redirect: (context, state) {

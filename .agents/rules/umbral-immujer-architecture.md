@@ -36,12 +36,14 @@ Cada módulo o característica del proyecto debe estructurarse obligatoriamente 
 
 ---
 
-## 6. REGLA OBLIGATORIA DE COMPILACIÓN Y DESPLIEGUE WEB (GitHub Pages / Docs)
+## 6. REGLA DE DESPLIEGUE WEB Y PUBLICACIÓN (Cloudflare Pages + GitHub Releases)
 
-1. **Ruta Objetivo de Build:** 
-   Cada vez que se soliciten cambios, compilaciones o actualizaciones para la versión web del proyecto `umbral_immujer`, la salida de la compilación estática de Flutter Web (`flutter build web`) DEBE ubicarse y actualizarse dentro de la carpeta `/docs/` en la raíz del proyecto de la rama `main`.
+1. **Despliegue Web en Cloudflare Pages:**
+   La versión web del proyecto `umbral_immujer` se despliega automáticamente en Cloudflare Pages al hacer `git push` en la rama `main`. Está estrictamente prohibido crear, compilar o restaurar la carpeta `/docs/` en el repositorio.
 
-2. **Comando de Compilación Estándar:**
-   Para garantizar que la aplicación lea correctamente las rutas relativas desde la carpeta `docs` en GitHub Pages, la compilación siempre debe ejecutarse con la base href correspondiente:
-   ```bash
-   flutter build web --output=docs --base-href="/umbral_immujer/"
+2. **Compilación y Publicación de APK:**
+   Cuando se solicite *"publicar una nueva versión"*, seguir el **Flujo Maestro de Publicación** definido en `AI_PROTOCOL.md`:
+   - Incrementar `versionName` y `buildNumber` en `pubspec.yaml`.
+   - Compilar con `flutter build apk --release --dart-define-from-file=.env` (salida estándar en `build/app/outputs/apk/release/app-release.apk`).
+   - Publicar el binario en GitHub Releases con `gh release create v[NUEVA_VERSION] build/app/outputs/apk/release/app-release.apk --title "Versión [NUEVA_VERSION]" --notes "Actualización de la aplicación"`.
+   - Generar el SQL `UPDATE` correspondiente para `configuracion_general` en Supabase sin exponer llaves privadas.

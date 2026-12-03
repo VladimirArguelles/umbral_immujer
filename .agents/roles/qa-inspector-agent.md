@@ -34,13 +34,15 @@ Antes de certificar la entrega, debes verificar y validar:
    - Verificar que no existan claves de Supabase, tokens o credenciales secretas embebidas en el código fuente.
    - Confirmar el uso correcto de variables de entorno y `--dart-define`.
 
-4. **Despliegue Dual Obligatorio (Web + Android OTA):**
-   - Si la tarea involucró cambios en Flutter (UI, lógica, widgets o rutas):
-     1. Incrementar en `+1` el *build number* en `pubspec.yaml`.
-     2. Compilar versión Web en `docs/`: `flutter build web --release --base-href "/umbral_immujer/" --output docs --dart-define-from-file=.env`.
-     3. Compilar versión nativa Android APK: `flutter build apk --release --dart-define-from-file=.env`.
-     4. Publicar actualización OTA: `npm --prefix scripts run deploy:ota` para actualizar Supabase Storage (`app-updates`), generar `version.json` con SHA-256 y sincronizar `configuracion_general`.
-     5. Sincronizar en Git solo código fuente, `pubspec.yaml` y `docs/`, garantizando que `.env`, `.env.deploy` y `*.apk` no se incluyan.
+4. **Flujo Maestro de Publicación (Cloudflare Pages Web + GitHub Releases APK):**
+   - Verificar que la carpeta `docs/` NO exista ni sea generada en el repositorio (Cloudflare Pages despliega automáticamente al hacer `git push` a `main`).
+   - Si la tarea solicita *"publicar una nueva versión"*:
+     1. Incrementar `versionName` y `buildNumber` en `pubspec.yaml`.
+     2. Verificar integridad de firma en `android/key.properties` y `android/app/build.gradle.kts`.
+     3. Compilar APK release: `flutter build apk --release --dart-define-from-file=.env` (salida en `build/app/outputs/apk/release/app-release.apk`).
+     4. Publicar en GitHub Releases: `gh release create v[NUEVA_VERSION] build/app/outputs/apk/release/app-release.apk --title "Versión [NUEVA_VERSION]" --notes "Actualización de la aplicación"`.
+     5. Sincronizar avisos (Web + Móvil) y entregar el SQL `UPDATE` para `configuracion_general` en Supabase sin exponer llaves privadas.
+     6. Sincronizar en Git solo código fuente y configuración modificada, garantizando que `docs/`, `/build/`, `*.apk`, `.env`, `.env.deploy`, `android/key.properties` y `*.jks` no se incluyan.
 
 5. **Rendimiento, Memoria y Asincronía:**
    - Todo `TextEditingController`, `AnimationController`, `ScrollController` o `StreamSubscription` debe liberarse en su método `dispose()`.
@@ -52,5 +54,5 @@ Antes de certificar la entrega, debes verificar y validar:
 Presenta el resultado de la validación:
 1. **Estado del Análisis Estático:** Resultado de `flutter analyze`.
 2. **Auditoría de Seguridad y Tokens:** Confirmación de cero credenciales y uso estricto del sistema de diseño.
-3. **Estado de Compilación Web:** Confirmación de generación en `docs/` (si aplicó).
+3. **Estado de Publicación (Cloudflare / GitHub Releases):** Confirmación de ausencia de `docs/` y, si aplicó, resultado del release APK y SQL de actualización.
 4. **Dictamen Final:** [APROBADO PARA PRODUCCIÓN / REQUIERE CORRECCIÓN].

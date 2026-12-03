@@ -26,13 +26,14 @@ Antes de responder o ejecutar cambios, analiza la petición y delega automática
 
 ### Fase 3: Ciclo de Validación Obligatorio (QA Hand-off)
 Una vez finalizada la implementación técnica por el rol especialista, el flujo transfiere obligatoriamente la tarea a **`qa-inspector-agent.md`** antes de dar la solicitud por terminada. 
-Ningún trabajo se considera finalizado sin la aprobación del checklist de QA y Despliegue Dual:
+Ningún trabajo se considera finalizado sin la aprobación del checklist de QA y el Flujo Maestro de Publicación:
 1. `flutter pub get` y `flutter analyze` libres de advertencias y errores.
 2. Comprobación estricta de tokens de diseño y ausencia de datos ficticios.
 3. Cero credenciales, claves API o secretos expuestos.
-4. **Despliegue Dual Obligatorio (Web + Android OTA)** al tocar archivos `.dart` o `pubspec.yaml`:
-   - Incrementar automáticamente en `+1` el *build number* en `pubspec.yaml`.
-   - Compilar Web: `flutter build web --release --base-href "/umbral_immujer/" --output docs --dart-define-from-file=.env`.
-   - Compilar APK: `flutter build apk --release --dart-define-from-file=.env`.
-   - Publicar OTA: `npm --prefix scripts run deploy:ota` (publica APK a Supabase Storage, genera `version.json` con SHA-256 y sincroniza `app_build_number` en `configuracion_general`).
-   - Versionado Git: Commit y push a `main` de fuentes y `docs/` (excluyendo estrictamente `.env`, `.env.deploy` y `*.apk`).
+4. **Flujo Maestro de Publicación (Cloudflare Pages Web + GitHub Releases APK)** cuando se solicite *"publicar una nueva versión"*:
+   - **Web (Cloudflare Pages):** Se despliega automáticamente al hacer `git push` a `main`. Prohibido crear o volver a generar `docs/`.
+   - **Incrementar versión:** Incrementar `versionName` y `buildNumber` en `pubspec.yaml`.
+   - **Compilar APK:** `flutter build apk --release --dart-define-from-file=.env` (salida estándar `build/app/outputs/apk/release/app-release.apk`), verificando que `android/key.properties` y `android/app/build.gradle.kts` permanezcan intactos.
+   - **Publicar APK:** `gh release create v[NUEVA_VERSION] build/app/outputs/apk/release/app-release.apk --title "Versión [NUEVA_VERSION]" --notes "Actualización de la aplicación"`.
+   - **Sincronizar avisos (Web + Móvil):** Actualizar configuración de versión y generar el comando SQL `UPDATE` para `configuracion_general` en Supabase (sin exponer llaves privadas).
+   - **Versionado Git:** Commit y push a `main` solo de fuentes y configuración modificada (excluyendo estrictamente `docs/`, `/build/`, `*.apk`, `.env`, `.env.deploy`, `android/key.properties` y `*.jks`).

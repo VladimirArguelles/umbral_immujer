@@ -13,6 +13,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../widgets/app_update_dialog.dart';
+import 'web_update_service.dart';
 import '../../../../core/services/update_service.dart';
 import '../../../../core/widgets/glassmorphic_update_dialog.dart';
 
@@ -142,6 +143,16 @@ class AppUpdateService {
     BuildContext context, {
     bool force = false,
   }) async {
+    if (kIsWeb) {
+      if (!force) {
+        return false;
+      }
+      return WebUpdateService.instance.checkAndShowUpdateDialog(
+        context,
+        force: true,
+      );
+    }
+
     if (!force && (_hasCheckedUpdate || _isUpdateDialogDismissed)) {
       return false;
     }

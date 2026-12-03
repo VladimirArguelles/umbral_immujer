@@ -24,7 +24,7 @@ El agente debe trabajar siempre bajo estos principios:
 - Material 3
 - Supabase (Auth, Base de Datos, Storage, RLS)
 - Modelo feature-first con archivos de dominio, datos y presentación
-- Web estática publicada en `docs/` para GitHub Pages
+- Web desplegada automáticamente en Cloudflare Pages al hacer `git push` (prohibido usar `docs/`)
 
 ### 2.2. Estructura relevante del proyecto
 - `lib/main.dart`
@@ -41,8 +41,7 @@ El agente debe trabajar siempre bajo estos principios:
 - `lib/src/core/` — utilidades compartidas, tema y configuración
 - `lib/src/features/auth/` — autenticación y perfil de usuario
 - `supabase/migrations/` — esquema y cambios de base de datos
-- `docs/` — salida compilada para web
-- `web/` — configuración web
+- `web/` — configuración web (Cloudflare Pages)
 - `pubspec.yaml` — dependencias del proyecto
 
 ### 2.3. Fuentes de verdad
@@ -129,7 +128,7 @@ Nunca inventes columnas, rutas, funciones, estados o contratos. Si no lo has ver
 
 ---
 
-## 6. Pipeline obligatorio de validación y Despliegue Dual (Web + Android OTA)
+## 6. Pipeline obligatorio de validación y Flujo Maestro de Publicación
 
 ### 6.1. Verificación mínima requerida
 Antes de cerrar una tarea o dejarla lista para revisión:
@@ -137,46 +136,31 @@ Antes de cerrar una tarea o dejarla lista para revisión:
 2. `flutter analyze`
 3. Si la tarea toca lógica de negocio o widgets relevantes, ejecutar tests específicos o `flutter test` cuando sea viable.
 
-### 6.2. Regla Obligatoria de Despliegue Dual (Web + Android OTA)
-Cada vez que se realicen cambios en archivos `.dart` (widgets, pantallas, estilos o lógica) o en `pubspec.yaml` y se solicite compilar o desplegar la aplicación, es obligatorio ejecutar la siguiente secuencia integral de despliegue dual:
+### 6.2. Flujo Maestro de Publicación (regla fija al solicitar "publicar una nueva versión")
+Cada vez que el usuario solicite *"publicar una nueva versión"*, es obligatorio ejecutar el siguiente **Flujo Maestro de Publicación**:
 
-1. **Incrementar versión (Build Number):**
-   Aumentar automáticamente en `+1` el *build number* en `pubspec.yaml` (ej. pasar de `0.1.6+7` a `0.1.6+8`) para que los dispositivos móviles Android detecten la existencia de una nueva versión disponible.
+1. **Despliegue Web (Cloudflare Pages):**
+   - La versión web se despliega automáticamente en Cloudflare Pages al hacer `git push` a `main`.
+   - **Prohibición estricta:** Está estrictamente prohibido crear, compilar hacia o volver a generar la carpeta `docs/`.
 
-2. **Compilar Web (GitHub Pages):**
-   Generar la salida Web en `docs/` con las variables de entorno inyectadas:
-   ```powershell
-   flutter build web --release --base-href "/umbral_immujer/" --output docs --dart-define-from-file=.env
-   if ($LASTEXITCODE -ne 0) { throw "Falló la compilación web." }
-   ```
+2. **Compilación de APK Android:**
+   - Incrementar siempre `versionName` y `buildNumber` en `pubspec.yaml` (ej. `1.0.2+3` → `1.0.3+4`).
+   - Compilar únicamente con `flutter build apk --release --dart-define-from-file=.env` (requerido por `lib/src/core/config/supabase_config.dart` para inyectar las variables públicas de Supabase sin hardcoding), manteniendo la salida estándar en `build/app/outputs/apk/release/app-release.apk` (y su espejo en `build/app/outputs/flutter-apk/app-release.apk`).
+   - Verificar que la firma de release (`android/key.properties`, `android/app/release-keystore.jks` y `android/app/build.gradle.kts`) no se altere para permitir actualizaciones sobre instalaciones existentes.
 
-3. **Compilar APK Nativo (Android):**
-   Compilar el APK de producción con las variables de entorno inyectadas:
-   ```powershell
-   flutter build apk --release --dart-define-from-file=.env
-   if ($LASTEXITCODE -ne 0) { throw "Falló la compilación de Android APK." }
-   ```
+3. **Publicación automática del APK (GitHub Releases):**
+   - Verificar autenticación previa (`gh auth status`) y publicar el binario compilado usando GitHub CLI:
+     ```powershell
+     gh release create v[NUEVA_VERSION] build/app/outputs/apk/release/app-release.apk --title "Versión [NUEVA_VERSION]" --notes "Actualización de la aplicación"
+     ```
 
-4. **Publicar Actualización OTA en Supabase:**
-   Ejecutar el script de despliegue OTA (leyendo las credenciales administrativas desde `.env.deploy` preferentemente o `.env`):
-   ```powershell
-   npm --prefix scripts run deploy:ota
-   if ($LASTEXITCODE -ne 0) { throw "Falló la publicación OTA a Supabase Storage y configuracion_general." }
-   ```
-   Este paso automatizado:
-   - Sube el nuevo APK a Supabase Storage en el bucket `app-updates/app-release.apk`.
-   - Genera y sube `version.json` con el hash criptográfico SHA-256 de integridad y el nuevo *build number*.
-   - Sincroniza en caliente `app_version_latest` y `app_build_number` en la tabla `configuracion_general` de Supabase.
+4. **Sincronización de avisos de actualización (Web + Móvil):**
+   - Actualizar la configuración correspondiente (`version.json` en el build web de Cloudflare Pages y la configuración de versión) con la nueva versión y la URL directa del APK en GitHub Releases (`https://github.com/VladimirArguelles/umbral_immujer/releases/download/v[NUEVA_VERSION]/app-release.apk`) para que el aviso salte en los celulares Android y en la web de Cloudflare.
+   - Dado que el control de versiones móvil en `AppUpdateService` consulta la tabla `public.configuracion_general` en Supabase (`app_version_latest`, `app_build_number`, `app_apk_url`, `app_apk_sha256`, `app_update_notes`, `app_update_mandatory`) —con respaldo secundario en GitHub Releases vía `UpdateService`—, generar el comando SQL `UPDATE` (o `INSERT ... ON CONFLICT`) listo para ejecutar en el SQL Editor con la nueva versión, URL directa del release y el hash SHA-256 del APK compilado (sin exponer llaves privadas ni credenciales).
 
-5. **Versionado Git y Publicación en `main`:**
-   Revisar el estado con `git status --short` y hacer commit y push únicamente de los archivos fuente modificados, `pubspec.yaml` y la carpeta `docs/`.
-   - **Regla estricta:** Verificar siempre que `.env`, `.env.deploy` y los binarios `*.apk` (incluyendo `build/`) permanezcan excluidos por `.gitignore` y jamás se incluyan en el commit.
-   ```powershell
-   git status --short
-   git add docs/ pubspec.yaml .agents/ <rutas-fuente-modificadas>
-   git commit -m "tipo(scope): descripción clara del cambio y build incrementado"
-   git push origin main
-   ```
+5. **Control de versión y exclusión de binarios/secretos en Git:**
+   - Verificar que `.gitignore` excluya `/build/`, `build/`, `*.apk`, `.env`, `.env.deploy`, `android/key.properties` y `*.jks`.
+   - Ejecutar `git status --short` y hacer `git add` únicamente de las rutas fuente o configuración modificadas (nunca `docs/`, `build/`, `*.apk` ni llaves de firma), seguido de `git commit` y `git push origin main` para activar Cloudflare Pages.
 
 ---
 
@@ -225,11 +209,9 @@ Si se requiere dejar contexto técnico para un relevo, se debe documentar en un 
 - [ ] No he introducido secretos o credenciales.
 - [ ] He ejecutado `flutter pub get`.
 - [ ] He ejecutado `flutter analyze`.
-- [ ] Si se modificó código `.dart` o UI, he incrementado en `+1` el *build number* en `pubspec.yaml`.
-- [ ] He compilado la versión Web en `docs/` (`flutter build web --release --base-href "/umbral_immujer/" --output docs --dart-define-from-file=.env`).
-- [ ] He compilado el APK de Android (`flutter build apk --release --dart-define-from-file=.env`).
-- [ ] He ejecutado `npm --prefix scripts run deploy:ota` para publicar el APK en Supabase Storage, generar `version.json` con SHA-256 y sincronizar `configuracion_general`.
-- [ ] He verificado que `.env`, `.env.deploy` y los binarios `*.apk` no se incluyan en el commit.
+- [ ] He verificado que no exista ni se haya generado la carpeta `docs/`.
+- [ ] Si se solicitó publicar una nueva versión, he incrementado `versionName` y `buildNumber` en `pubspec.yaml`, compilado el APK con `flutter build apk --release --dart-define-from-file=.env` (salida en `build/app/outputs/apk/release/app-release.apk`), publicado el release con `gh release create v[NUEVA_VERSION]` y generado el comando SQL para Supabase sin exponer llaves privadas.
+- [ ] He verificado que `/build/`, `*.apk`, `.env`, `.env.deploy`, `android/key.properties` y `*.jks` no se incluyan en el commit.
 - [ ] He verificado que las dependencias relevantes en `pubspec.yaml` (especialmente `supabase_flutter` y plugins nativos) se mantengan en sus versiones más recientes compatibles con Flutter y Kotlin.
 - [ ] He revisado que los cambios sean limpios y no mezclen trabajo ajeno.
 

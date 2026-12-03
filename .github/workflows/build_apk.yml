@@ -1,14 +1,6 @@
 name: Build & Release Android APK
 
 on:
-  push:
-    branches:
-      - main
-      - master
-    paths-ignore:
-      - 'docs/**'
-      - 'README.md'
-      - '.agents/**'
   workflow_dispatch:
 
 jobs:
