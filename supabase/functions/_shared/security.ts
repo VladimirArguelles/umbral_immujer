@@ -1,5 +1,6 @@
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://vladimirarguelles.github.io",
+  "https://umbral-immujer.pages.dev",
 ];
 
 const UUID_REGEX =
