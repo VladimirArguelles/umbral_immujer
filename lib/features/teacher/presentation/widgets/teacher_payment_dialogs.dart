@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/teacher/data/teacher_repository.dart';
 import 'package:umbral_immujer/features/teacher/domain/teacher_models.dart';
-import 'package:umbral_immujer/src/core/services/storage_url_service.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/widgets/signed_storage_image.dart';
 
 /// Displays an uploaded payment receipt image inside a centered modal dialog.
 void showTeacherPaymentProofDialog(
@@ -29,40 +29,18 @@ void showTeacherPaymentProofDialog(
           Padding(
             padding: const EdgeInsets.all(12.0),
             child: InteractiveViewer(
-              child: FutureBuilder<String>(
-                future: StorageUrlService.getSignedUrl(url),
-                builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
-                    return const Padding(
-                      padding: EdgeInsets.all(32.0),
-                      child: Center(child: CircularProgressIndicator()),
-                    );
-                  }
-                  if (snapshot.hasError || !snapshot.hasData) {
-                    return const Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Text(
-                        'No fue posible validar el acceso al comprobante.',
-                      ),
-                    );
-                  }
-                  final resolvedUrl = snapshot.data!;
-                  return Image.network(
-                    resolvedUrl,
-                    fit: BoxFit.contain,
-                    loadingBuilder: (context, child, progress) {
-                      if (progress == null) return child;
-                      return const Padding(
-                        padding: EdgeInsets.all(24.0),
-                        child: Center(child: CircularProgressIndicator()),
-                      );
-                    },
-                    errorBuilder: (context, error, stack) => const Padding(
-                      padding: EdgeInsets.all(24.0),
-                      child: Text('No se pudo cargar la imagen del capture'),
-                    ),
-                  );
-                },
+              child: SignedStorageImage(
+                pathOrUrl: url,
+                defaultBucket: 'comprobantes',
+                fit: BoxFit.contain,
+                loadingBuilder: (_) => const Padding(
+                  padding: EdgeInsets.all(32.0),
+                  child: Center(child: CircularProgressIndicator()),
+                ),
+                errorBuilder: (_) => const Padding(
+                  padding: EdgeInsets.all(24.0),
+                  child: Text('No se pudo cargar la imagen del capture'),
+                ),
               ),
             ),
           ),

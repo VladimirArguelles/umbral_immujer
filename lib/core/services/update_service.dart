@@ -552,22 +552,13 @@ class UpdateService {
       // Limpiar versiones huérfanas previas
       await _cleanupOldApks(targetFile.parent, targetFilePath);
 
-      // Determinar URLs candidatas: Primaria + Fallback automático si aplica
+      // Determinar URLs candidatas exclusivamente en GitHub Releases (sin depender de Supabase Storage)
       final List<String> candidateUrls = [apkUrl];
-      const fallbackSupabase =
-          'https://kkgacvhbcxgoxjpnkxmw.supabase.co/storage/v1/object/public/app-updates/app-release.apk';
       const fallbackGitHub =
           'https://github.com/VladimirArguelles/umbral_immujer/releases/download/latest/app-release.apk';
 
-      if (apkUrl.contains('github.com') ||
-          apkUrl.contains('githubusercontent.com')) {
-        if (!candidateUrls.contains(fallbackSupabase)) {
-          candidateUrls.add(fallbackSupabase);
-        }
-      } else {
-        if (!candidateUrls.contains(fallbackGitHub)) {
-          candidateUrls.add(fallbackGitHub);
-        }
+      if (!candidateUrls.contains(fallbackGitHub)) {
+        candidateUrls.add(fallbackGitHub);
       }
 
       bool downloadSuccess = false;

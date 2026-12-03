@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:umbral_immujer/src/core/services/storage_url_service.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/widgets/signed_storage_image.dart';
 
 /// Shows a bottom sheet prompting the user to pick an image from Camera or Gallery.
 Future<ImageSource?> showStudentReceiptSourceSheet(BuildContext context) {
@@ -154,51 +154,34 @@ void showStudentReceiptModal(
                 padding: const EdgeInsets.all(12),
                 child: ClipRRect(
                   borderRadius: BorderRadius.circular(12),
-                  child: FutureBuilder<String>(
-                    future: StorageUrlService.getSignedUrl(url),
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(32),
-                            child: CircularProgressIndicator(),
+                  child: SignedStorageImage(
+                    pathOrUrl: url,
+                    defaultBucket: 'comprobantes',
+                    fit: BoxFit.contain,
+                    loadingBuilder: (_) => const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(32),
+                        child: CircularProgressIndicator(),
+                      ),
+                    ),
+                    errorBuilder: (_) => Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.broken_image_outlined,
+                            size: 48,
+                            color: AppTheme.errorRed,
                           ),
-                        );
-                      }
-                      if (snapshot.hasError || !snapshot.hasData) {
-                        return const Center(
-                          child: Padding(
-                            padding: EdgeInsets.all(24),
-                            child: Text(
-                              'No fue posible validar el acceso al comprobante.',
-                            ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'No se pudo cargar la imagen del comprobante.',
+                            style: TextStyle(color: AppTheme.dynamicTextMuted),
                           ),
-                        );
-                      }
-                      final resolvedUrl = snapshot.data!;
-                      return Image.network(
-                        resolvedUrl,
-                        fit: BoxFit.contain,
-                        errorBuilder: (_, _, _) => Padding(
-                          padding: const EdgeInsets.all(32),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.broken_image_outlined,
-                                size: 48,
-                                color: AppTheme.errorRed,
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'No se pudo cargar la imagen del comprobante.',
-                                style: TextStyle(color: AppTheme.dynamicTextMuted),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

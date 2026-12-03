@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/student/domain/student_models.dart';
 import 'package:umbral_immujer/features/student/presentation/widgets/student_receipt_dialogs.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/widgets/signed_storage_image.dart';
 
 /// Conditional Pago Móvil details and receipt upload section inside an active survey card.
 class StudentSurveyPaymentBox extends StatelessWidget {
@@ -196,12 +197,24 @@ class _AttachedReceiptBox extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Image.network(
-              survey.comprobanteUrl!,
+            child: SignedStorageImage(
+              pathOrUrl: survey.comprobanteUrl!,
+              defaultBucket: 'comprobantes',
               width: 48,
               height: 48,
               fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const Icon(
+              loadingBuilder: (_) => const SizedBox(
+                width: 48,
+                height: 48,
+                child: Center(
+                  child: SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
+                ),
+              ),
+              errorBuilder: (_) => const Icon(
                 Icons.receipt_long,
                 size: 36,
                 color: AppTheme.primary,

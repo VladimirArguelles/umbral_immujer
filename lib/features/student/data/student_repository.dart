@@ -285,26 +285,31 @@ class StudentRepository {
       throw Exception('No se encontró el registro de alumno asociado al usuario.');
     }
 
-    String? publicUrl;
+    final alumnoId = alumno['id']?.toString().trim() ?? '';
+    if (alumnoId.isEmpty) {
+      throw StateError('No se pudo determinar el identificador del alumno.');
+    }
+
+    String? storedStoragePath;
     if (imageBytes != null && imageBytes.isNotEmpty) {
-      final ext = (fileExtension ?? 'jpg').replaceAll('.', '');
+      final rawExt = (fileExtension ?? 'jpg').replaceAll('.', '').trim().toLowerCase();
+      final ext = rawExt.isEmpty ? 'jpg' : rawExt;
       final fileName =
-          'justificativo_${alumno['id']}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+          'justificativo_${alumnoId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
       final storagePath = 'justificativos/$fileName';
 
-      // Subir archivo al bucket de justificativos
+      // Subir archivo al bucket privado de justificativos
       try {
         await _supabase.storage.from('justificativos').uploadBinary(
               storagePath,
               imageBytes,
               fileOptions: FileOptions(
-                contentType: 'image/$ext',
+                contentType: ext == 'pdf' ? 'application/pdf' : 'image/$ext',
                 cacheControl: '3600',
                 upsert: true,
               ),
             );
-        publicUrl =
-            _supabase.storage.from('justificativos').getPublicUrl(storagePath);
+        storedStoragePath = storagePath;
       } catch (e) {
         debugPrint('[StudentRepository] Error al subir archivo a bucket justificativos: $e');
         rethrow;
@@ -312,14 +317,14 @@ class StudentRepository {
     }
 
     final insertData = <String, dynamic>{
-      'alumno_id': alumno['id'],
+      'alumno_id': alumnoId,
       'curso_id': cursoId,
       'fecha': fecha,
       'motivo': motivo.trim(),
       'estado': 'pendiente',
     };
-    if (publicUrl != null) {
-      insertData['comprobante_url'] = publicUrl;
+    if (storedStoragePath != null) {
+      insertData['comprobante_url'] = storedStoragePath;
     }
 
     final inserted = await _supabase
@@ -811,12 +816,16 @@ class StudentRepository {
     try {
       final alumno = await getAlumnoRecord(isSuperAdmin: isSuperAdmin);
       if (alumno == null) throw Exception('Alumno no identificado.');
+      final alumnoId = alumno['id']?.toString().trim() ?? '';
+      if (alumnoId.isEmpty) throw Exception('Alumno no identificado.');
 
+      final rawExt = fileExtension.replaceAll('.', '').trim().toLowerCase();
+      final ext = rawExt.isEmpty ? 'jpg' : rawExt;
       final fileName =
-          '${surveyId}_${alumno['id']}_${DateTime.now().millisecondsSinceEpoch}.$fileExtension';
+          '${surveyId}_${alumnoId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
       final filePath = 'comprobantes/$fileName';
 
-      // Subir a Storage (Compatible con Web vía bytes o móvil vía File)
+      // Subir a Storage privado (Compatible con Web vía bytes o móvil vía File)
       if (imageBytes != null) {
         await _supabase.storage.from('comprobantes').uploadBinary(
               filePath,
@@ -833,22 +842,20 @@ class StudentRepository {
         throw Exception('No se proporcionó imagen de comprobante.');
       }
 
-      final publicUrl = _supabase.storage
-          .from('comprobantes')
-          .getPublicUrl(filePath);
-
-      // Actualizar registro en respuestas_encuesta
+      // Persistir la ruta relativa no-expirable y devolver URL firmada temporal
       await _supabase
           .from('respuestas_encuesta')
           .update({
-            'comprobante_url': publicUrl,
+            'comprobante_url': filePath,
             'comprobante_subido_at': DateTime.now().toIso8601String(),
             'estado_pago': 'pendiente',
           })
           .eq('encuesta_id', surveyId)
-          .eq('alumno_id', alumno['id']);
+          .eq('alumno_id', alumnoId);
 
-      return publicUrl;
+      return await _supabase.storage
+          .from('comprobantes')
+          .createSignedUrl(filePath, 3600);
     } catch (e, stackTrace) {
       unawaited(
         ErrorTrackingService.instance.reportException(

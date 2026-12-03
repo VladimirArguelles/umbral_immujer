@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:umbral_immujer/features/coordinator/data/coordinator_repository.dart';
 import 'package:umbral_immujer/features/coordinator/domain/coordinator_models.dart';
-import 'package:umbral_immujer/src/core/services/storage_url_service.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
+import 'package:umbral_immujer/src/core/widgets/signed_storage_image.dart';
 
 /// List of student absence justification requests with approval controls.
 class CoordinatorJustificativosList extends StatelessWidget {
@@ -217,30 +217,17 @@ class _JustificativoCard extends StatelessWidget {
                 ),
               ],
             ),
-            FutureBuilder<String>(
-              future: StorageUrlService.getSignedUrl(url),
-              builder: (context, snapshot) {
-                if (snapshot.connectionState == ConnectionState.waiting) {
-                  return const Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                if (snapshot.hasError || !snapshot.hasData) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No fue posible validar el acceso al comprobante.'),
-                  );
-                }
-                final resolvedUrl = snapshot.data!;
-                return Image.network(
-                  resolvedUrl,
-                  errorBuilder: (_, _, _) => const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('No fue posible cargar el comprobante.'),
-                  ),
-                );
-              },
+            SignedStorageImage(
+              pathOrUrl: url,
+              defaultBucket: 'justificativos',
+              loadingBuilder: (_) => const Padding(
+                padding: EdgeInsets.all(32),
+                child: Center(child: CircularProgressIndicator()),
+              ),
+              errorBuilder: (_) => const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text('No fue posible validar el acceso al comprobante.'),
+              ),
             ),
           ],
         ),

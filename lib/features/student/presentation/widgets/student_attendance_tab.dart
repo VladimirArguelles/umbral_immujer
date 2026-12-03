@@ -6,6 +6,7 @@ import 'package:umbral_immujer/features/student/presentation/widgets/student_att
 import 'package:umbral_immujer/features/student/presentation/widgets/student_justify_absence_sheet.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
 import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
+import 'package:umbral_immujer/src/core/widgets/signed_storage_image.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 
 /// Attendance tracking and medical justification tab for a student.
@@ -123,7 +124,23 @@ class _StudentAttendanceTabState extends State<StudentAttendanceTab> {
             InteractiveViewer(
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-                child: Image.network(url, fit: BoxFit.contain),
+                child: SignedStorageImage(
+                  pathOrUrl: url,
+                  defaultBucket: 'justificativos',
+                  fit: BoxFit.contain,
+                  loadingBuilder: (_) => const Padding(
+                    padding: EdgeInsets.all(36),
+                    child: Center(child: CircularProgressIndicator()),
+                  ),
+                  errorBuilder: (_) => Container(
+                    padding: const EdgeInsets.all(24),
+                    color: AppTheme.surfaceContainer,
+                    child: const Text(
+                      'No fue posible cargar el justificativo.',
+                      style: TextStyle(color: AppTheme.onSurface),
+                    ),
+                  ),
+                ),
               ),
             ),
             Padding(
