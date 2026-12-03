@@ -7,6 +7,7 @@ import 'package:umbral_immujer/src/core/utils/app_logger.dart';
 import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 
 import '../domain/user_profile.dart';
+import 'password_recovery_coordinator.dart';
 
 class AlumnoValidationResult {
   final bool foundInAlumnos;
@@ -737,6 +738,38 @@ class AuthRepository {
     return UserProfile.fromJson(data);
   }
 
+  static const String productionWebOrigin = 'https://umbral-immujer.pages.dev';
+  static const String mobileResetRedirectUri =
+      'com.example.umbralimmujer://reset-password';
+
+  /// Resuelve la URL de redirección para recuperación de contraseña según la plataforma.
+  /// En Web usa el origen actual (Cloudflare Pages o localhost), evitando dominios
+  /// retirados como GitHub Pages; en móvil usa el Deep Link nativo registrado en Android.
+  static String resolvePasswordResetRedirectUrl({
+    bool isWeb = kIsWeb,
+    Uri? baseUri,
+  }) {
+    if (!isWeb) {
+      return mobileResetRedirectUri;
+    }
+
+    final uri = baseUri ?? Uri.base;
+    final hasHttpOrigin =
+        uri.hasScheme && (uri.scheme == 'http' || uri.scheme == 'https');
+    final rawOrigin = hasHttpOrigin ? uri.origin.trim() : '';
+
+    if (rawOrigin.isEmpty ||
+        rawOrigin == 'null' ||
+        rawOrigin.contains('github.io')) {
+      return '$productionWebOrigin/#/reset-password';
+    }
+
+    final normalizedOrigin = rawOrigin.endsWith('/')
+        ? rawOrigin.substring(0, rawOrigin.length - 1)
+        : rawOrigin;
+    return '$normalizedOrigin/#/reset-password';
+  }
+
   /// Envía un correo con enlace y código para restablecer la contraseña.
   /// Si el usuario ingresó su cédula o usuario en vez de un correo directo,
   /// busca en perfiles o en el padrón de alumnos para encontrar su correo electrónico registrado.
@@ -801,18 +834,7 @@ class AuthRepository {
       }
     }
 
-    final String redirectUrl;
-    if (kIsWeb) {
-      final origin = Uri.base.origin;
-      if (origin.contains('github.io')) {
-        redirectUrl = '$origin/umbral_immujer/#/reset-password';
-      } else {
-        redirectUrl = '$origin/#/reset-password';
-      }
-    } else {
-      // Esquema personalizado para Deep Link en Android / Móvil
-      redirectUrl = 'com.example.umbral_immujer://reset-password';
-    }
+    final redirectUrl = resolvePasswordResetRedirectUrl();
 
     try {
       await _supabase.auth.resetPasswordForEmail(
@@ -854,18 +876,27 @@ class AuthRepository {
     }
 
     try {
-      final res = await _supabase.auth.verifyOTP(
-        email: cleanEmail,
-        token: cleanToken,
-        type: OtpType.recovery,
-      );
+      await PasswordRecoveryCoordinator.instance.runWithoutAutoNavigation(
+        () async {
+          final res = await _supabase.auth.verifyOTP(
+            email: cleanEmail,
+            token: cleanToken,
+            type: OtpType.recovery,
+          );
 
-      if (res.session == null) {
-        throw Exception('El código de verificación no es válido o ya ha expirado.');
-      }
+          if (res.session == null) {
+            throw Exception('El código de verificación no es válido o ya ha expirado.');
+          }
 
-      await _supabase.auth.updateUser(
-        UserAttributes(password: cleanPassword),
+          await _supabase.auth.updateUser(
+            UserAttributes(password: cleanPassword),
+          );
+
+          // Cerrar la sesión temporal de recuperación para que el usuario ingrese formalmente.
+          try {
+            await _supabase.auth.signOut();
+          } catch (_) {}
+        },
       );
 
       AppLogger.info('Contraseña actualizada con éxito mediante código OTP para $cleanEmail', tag: 'AUTH_RESET_OTP');

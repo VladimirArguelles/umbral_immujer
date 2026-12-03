@@ -26,6 +26,7 @@ import 'package:umbral_immujer/src/core/utils/app_logger.dart';
 import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/core/widgets/skeleton_loader.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
+import 'package:umbral_immujer/src/features/auth/data/password_recovery_coordinator.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 import 'package:umbral_immujer/src/features/auth/presentation/login_screen.dart';
 import 'package:umbral_immujer/src/features/auth/presentation/register_screen.dart';
@@ -43,6 +44,12 @@ final GoRouter appRouter = GoRouter(
     // Permitir acceso irrestricto al flujo de restablecimiento de contraseña
     if (path == '/reset-password') {
       return null;
+    }
+
+    final recovery = PasswordRecoveryCoordinator.instance;
+    if (recovery.shouldRedirectToReset(state.uri)) {
+      recovery.primeFromPlatformUri(state.uri);
+      return '/reset-password';
     }
 
     final session = SupabaseConfig.client.auth.currentSession;
@@ -350,19 +357,28 @@ String _routeForCurrentRole() => _routeForRole(_currentUserRole());
 
 class _AuthStateNotifier extends ChangeNotifier {
   _AuthStateNotifier() {
-    _subscription = SupabaseConfig.client.auth.onAuthStateChange.listen((data) {
-      if (data.event == AuthChangeEvent.passwordRecovery) {
-        AppLogger.info('Evento AuthChangeEvent.passwordRecovery detectado', tag: 'AUTH_ROUTER');
-        appRouter.go('/reset-password');
-      }
-      notifyListeners();
-    });
+    _subscription = SupabaseConfig.client.auth.onAuthStateChange.listen(
+      (data) {
+        notifyListeners();
+      },
+      onError: (_, _) {
+        notifyListeners();
+      },
+    );
+    PasswordRecoveryCoordinator.instance.addListener(_onRecoveryStateChanged);
   }
 
   late final StreamSubscription<AuthState> _subscription;
 
+  void _onRecoveryStateChanged() {
+    notifyListeners();
+  }
+
   @override
   void dispose() {
+    PasswordRecoveryCoordinator.instance.removeListener(
+      _onRecoveryStateChanged,
+    );
     unawaited(_subscription.cancel());
     super.dispose();
   }

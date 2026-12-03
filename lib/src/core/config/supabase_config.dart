@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:umbral_immujer/src/features/auth/data/password_recovery_coordinator.dart';
 import 'secure_local_storage.dart';
 
 /// Configuración de cliente Supabase.
@@ -45,16 +47,31 @@ class SupabaseConfig {
     final hostPrefix = Uri.parse(resolvedUrl).host.split('.').first;
     final sessionKey = 'sb-$hostPrefix-auth-token';
 
+    final coordinator = PasswordRecoveryCoordinator.instance;
+    if (kIsWeb) {
+      coordinator.primeFromPlatformUri(Uri.base);
+    } else {
+      final defaultRoute =
+          WidgetsBinding.instance.platformDispatcher.defaultRouteName;
+      final initialUri = Uri.tryParse(defaultRoute);
+      if (initialUri != null) {
+        coordinator.primeFromPlatformUri(initialUri);
+      }
+    }
+
     await Supabase.initialize(
       url: resolvedUrl,
       publishableKey: resolvedKey,
       authOptions: FlutterAuthClientOptions(
         authFlowType: AuthFlowType.pkce,
         autoRefreshToken: true,
+        detectSessionInUriPredicate: coordinator.handleIncomingUri,
         localStorage: kIsWeb
             ? null
             : SecureLocalStorage(persistSessionKey: sessionKey),
       ),
     );
+
+    coordinator.attach(client);
   }
 }

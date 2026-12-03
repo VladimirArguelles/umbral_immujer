@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
+import 'package:umbral_immujer/src/features/auth/data/password_recovery_coordinator.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
 void main() {
@@ -93,6 +94,117 @@ void main() {
         isLinked: true,
       );
       expect(alreadyLinked.isValid, isFalse);
+    });
+  });
+
+  group('Password Recovery Redirect & Deep Link Tests', () {
+    tearDown(() {
+      PasswordRecoveryCoordinator.instance.resetForTesting();
+    });
+
+    test('resolvePasswordResetRedirectUrl returns valid RFC 3986 mobile deep link off web', () {
+      final url = AuthRepository.resolvePasswordResetRedirectUrl(isWeb: false);
+      expect(url, 'com.example.umbralimmujer://reset-password');
+      expect(Uri.tryParse(url), isNotNull);
+    });
+
+    test('resolvePasswordResetRedirectUrl uses Cloudflare Pages origin on web and avoids github.io', () {
+      expect(
+        AuthRepository.resolvePasswordResetRedirectUrl(
+          isWeb: true,
+          baseUri: Uri.parse('https://umbral-immujer.pages.dev/#/login'),
+        ),
+        'https://umbral-immujer.pages.dev/#/reset-password',
+      );
+      expect(
+        AuthRepository.resolvePasswordResetRedirectUrl(
+          isWeb: true,
+          baseUri: Uri.parse('https://vladimirarguelles.github.io/umbral_immujer/'),
+        ),
+        'https://umbral-immujer.pages.dev/#/reset-password',
+      );
+      expect(
+        AuthRepository.resolvePasswordResetRedirectUrl(
+          isWeb: true,
+          baseUri: Uri.parse('http://localhost:8080/#/login'),
+        ),
+        'http://localhost:8080/#/reset-password',
+      );
+    });
+
+    test('inspectUri detects mobile custom scheme and web PKCE recovery links', () {
+      final mobileCode = PasswordRecoveryCoordinator.inspectUri(
+        Uri.parse('com.example.umbralimmujer://reset-password?code=abc-123'),
+      );
+      expect(mobileCode.isRecoveryUri, isTrue);
+      expect(mobileCode.code, 'abc-123');
+      expect(mobileCode.hasError, isFalse);
+
+      final webCode = PasswordRecoveryCoordinator.inspectUri(
+        Uri.parse('https://umbral-immujer.pages.dev/?code=web-456#/reset-password'),
+      );
+      expect(webCode.isRecoveryUri, isTrue);
+      expect(webCode.code, 'web-456');
+
+      final webFallbackRootCode = PasswordRecoveryCoordinator.inspectUri(
+        Uri.parse('https://umbral-immujer.pages.dev/?code=root-789'),
+      );
+      expect(webFallbackRootCode.isRecoveryUri, isTrue);
+      expect(webFallbackRootCode.code, 'root-789');
+
+      final normalLogin = PasswordRecoveryCoordinator.inspectUri(
+        Uri.parse('https://umbral-immujer.pages.dev/#/login'),
+      );
+      expect(normalLogin.isRecoveryUri, isFalse);
+      expect(normalLogin.hasAuthPayload, isFalse);
+    });
+
+    test('handleIncomingUri handles token_hash, PKCE code, and error callbacks properly', () {
+      final coordinator = PasswordRecoveryCoordinator.instance;
+
+      expect(
+        coordinator.handleIncomingUri(
+          Uri.parse('com.example.umbralimmujer://reset-password?code=pkce-code'),
+        ),
+        isTrue,
+      );
+      expect(coordinator.pendingNavigation, isTrue);
+      expect(coordinator.isExchangingLink, isTrue);
+      expect(coordinator.linkErrorMessage, isNull);
+
+      coordinator.resetForTesting();
+
+      expect(
+        coordinator.handleIncomingUri(
+          Uri.parse(
+            'https://umbral-immujer.pages.dev/#/reset-password?token_hash=hash_123&type=recovery',
+          ),
+        ),
+        isFalse,
+      );
+      expect(coordinator.pendingNavigation, isTrue);
+      expect(coordinator.isExchangingLink, isTrue);
+
+      coordinator.resetForTesting();
+
+      expect(
+        coordinator.handleIncomingUri(
+          Uri.parse(
+            'https://umbral-immujer.pages.dev/?error=access_denied&error_code=otp_expired#/reset-password',
+          ),
+        ),
+        isFalse,
+      );
+      expect(coordinator.pendingNavigation, isTrue);
+      expect(coordinator.isExchangingLink, isFalse);
+      expect(coordinator.linkErrorMessage, contains('expir'));
+    });
+
+    test('formatRecoveryErrorMessage explains missing PKCE code verifier clearly', () {
+      final msg = PasswordRecoveryCoordinator.formatRecoveryErrorMessage(
+        rawMessage: 'Code verifier could not be found in local storage.',
+      );
+      expect(msg.toLowerCase(), contains('mismo dispositivo'));
     });
   });
 }

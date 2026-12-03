@@ -4,8 +4,10 @@ import 'package:umbral_immujer/src/core/config/supabase_config.dart';
 import 'package:umbral_immujer/src/core/theme/app_theme.dart';
 import 'package:umbral_immujer/src/core/utils/error_sanitizer.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
+import 'package:umbral_immujer/src/features/auth/data/password_recovery_coordinator.dart';
 
 import 'auth_form_styles.dart';
+import 'forgot_password_dialog.dart';
 
 /// Pantalla para el restablecimiento de contraseña tras acceder mediante Deep Link o enlace de recuperación.
 class ResetPasswordScreen extends StatefulWidget {
@@ -30,6 +32,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   void initState() {
     super.initState();
     _authRepo = AuthRepository(SupabaseConfig.client);
+    PasswordRecoveryCoordinator.instance.acknowledgeNavigation();
   }
 
   @override
@@ -57,6 +60,8 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       try {
         await _authRepo.signOut();
       } catch (_) {}
+
+      PasswordRecoveryCoordinator.instance.clear();
 
       if (!mounted) return;
 
@@ -95,39 +100,55 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final session = SupabaseConfig.client.auth.currentSession;
-    final hasActiveSession = session != null;
+    final coordinator = PasswordRecoveryCoordinator.instance;
 
-    return Scaffold(
-      backgroundColor: AppTheme.background,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: AuthFormStyles.background,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppTheme.outlineVariant),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Colors.black54,
-                      blurRadius: 20,
-                      offset: Offset(0, 8),
+    return ListenableBuilder(
+      listenable: coordinator,
+      builder: (context, _) {
+        final session = SupabaseConfig.client.auth.currentSession;
+        final hasActiveSession = session != null;
+
+        final Widget content;
+        if (hasActiveSession) {
+          content = _buildResetForm();
+        } else if (coordinator.isExchangingLink) {
+          content = _buildVerifyingState();
+        } else {
+          content = _buildInvalidSessionState(
+            errorDetails: coordinator.linkErrorMessage,
+          );
+        }
+
+        return Scaffold(
+          backgroundColor: AppTheme.background,
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 480),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: BoxDecoration(
+                      color: AuthFormStyles.background,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: AppTheme.outlineVariant),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black54,
+                          blurRadius: 20,
+                          offset: Offset(0, 8),
+                        ),
+                      ],
                     ),
-                  ],
+                    child: content,
+                  ),
                 ),
-                child: hasActiveSession
-                    ? _buildResetForm()
-                    : _buildInvalidSessionState(),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
@@ -309,6 +330,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                     try {
                       await _authRepo.signOut();
                     } catch (_) {}
+                    PasswordRecoveryCoordinator.instance.clear();
                     if (mounted) context.go('/login');
                   },
             child: const Text(
@@ -321,7 +343,50 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
     );
   }
 
-  Widget _buildInvalidSessionState() {
+  Widget _buildVerifyingState() {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 28),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 36,
+            height: 36,
+            child: CircularProgressIndicator(
+              strokeWidth: 3,
+              color: AppTheme.primary,
+            ),
+          ),
+          SizedBox(height: 18),
+          Text(
+            'Verificando enlace de recuperación...',
+            style: TextStyle(
+              color: AppTheme.onSurface,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+            textAlign: TextAlign.center,
+          ),
+          SizedBox(height: 8),
+          Text(
+            'Estamos validando tu solicitud de forma segura. Espera un momento.',
+            style: TextStyle(
+              color: AppTheme.onSurfaceVariant,
+              fontSize: 13,
+              height: 1.4,
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInvalidSessionState({String? errorDetails}) {
+    final description = (errorDetails != null && errorDetails.trim().isNotEmpty)
+        ? errorDetails
+        : 'El enlace de recuperación de contraseña no es válido, ya ha sido utilizado o ha expirado por límite de tiempo. Por favor, solicita uno nuevo.';
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -338,9 +403,9 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 10),
-        const Text(
-          'El enlace de recuperación de contraseña no es válido, ya ha sido utilizado o ha expirado por límite de tiempo. Por favor, solicita uno nuevo.',
-          style: TextStyle(
+        Text(
+          description,
+          style: const TextStyle(
             color: AppTheme.onSurfaceVariant,
             fontSize: 13,
             height: 1.4,
@@ -350,10 +415,30 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         const SizedBox(height: 24),
         ElevatedButton(
           style: AuthFormStyles.actionButtonStyle,
-          onPressed: () => context.go('/login'),
+          onPressed: () {
+            ForgotPasswordDialog.show(
+              context,
+              authRepository: _authRepo,
+              onPasswordResetSuccess: () {
+                PasswordRecoveryCoordinator.instance.clear();
+                if (mounted) context.go('/login');
+              },
+            );
+          },
           child: const Text(
-            'VOLVER AL INICIO DE SESIÓN',
+            'SOLICITAR NUEVO ENLACE',
             style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+        ),
+        const SizedBox(height: 10),
+        TextButton(
+          onPressed: () {
+            PasswordRecoveryCoordinator.instance.clear();
+            context.go('/login');
+          },
+          child: const Text(
+            'Volver al inicio de sesión',
+            style: TextStyle(color: AuthFormStyles.softAccent, fontSize: 13),
           ),
         ),
       ],

@@ -8,17 +8,20 @@ import 'auth_form_styles.dart';
 class ForgotPasswordDialog extends StatefulWidget {
   final AuthRepository authRepository;
   final String? initialValue;
+  final VoidCallback? onPasswordResetSuccess;
 
   const ForgotPasswordDialog({
     super.key,
     required this.authRepository,
     this.initialValue,
+    this.onPasswordResetSuccess,
   });
 
   static Future<void> show(
     BuildContext context, {
     required AuthRepository authRepository,
     String? initialValue,
+    VoidCallback? onPasswordResetSuccess,
   }) {
     return showDialog<void>(
       context: context,
@@ -26,6 +29,7 @@ class ForgotPasswordDialog extends StatefulWidget {
       builder: (ctx) => ForgotPasswordDialog(
         authRepository: authRepository,
         initialValue: initialValue,
+        onPasswordResetSuccess: onPasswordResetSuccess,
       ),
     );
   }
@@ -147,8 +151,9 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       );
 
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           const SnackBar(
             content: Row(
               children: [
@@ -163,6 +168,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
             behavior: SnackBarBehavior.floating,
           ),
         );
+        widget.onPasswordResetSuccess?.call();
       }
     } catch (e) {
       if (mounted) {
