@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
 
 class ProfileRepository {
@@ -192,8 +193,9 @@ class ProfileRepository {
     }
 
     final trimmed = newPassword.trim();
-    if (trimmed.length < 6) {
-      throw Exception('La nueva contraseña debe tener al menos 6 caracteres.');
+    final passwordStrengthErr = AuthRepository.validatePasswordStrength(trimmed);
+    if (passwordStrengthErr != null) {
+      throw Exception(passwordStrengthErr);
     }
 
     await _supabase.auth.updateUser(

@@ -1,7 +1,10 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:umbral_immujer/src/core/theme/app_theme.dart';
 import 'package:umbral_immujer/src/features/auth/data/auth_repository.dart';
 import 'package:umbral_immujer/src/features/auth/data/password_recovery_coordinator.dart';
 import 'package:umbral_immujer/src/features/auth/domain/user_profile.dart';
+import 'package:umbral_immujer/src/features/auth/presentation/widgets/password_reset_form_widget.dart';
 
 void main() {
   group('UserRole & UserProfile Unit Tests', () {
@@ -205,6 +208,68 @@ void main() {
         rawMessage: 'Code verifier could not be found in local storage.',
       );
       expect(msg.toLowerCase(), contains('mismo dispositivo'));
+    });
+  });
+
+  group('PasswordResetFormWidget Tests', () {
+    testWidgets('renders Nueva Contraseña, Repite Contraseña, GUARDAR and validates mismatch and strength', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      String? savedPassword;
+
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.darkTheme,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: PasswordResetFormWidget(
+                onSavePassword: (password) async {
+                  savedPassword = password;
+                },
+              ),
+            ),
+          ),
+        ),
+      );
+
+      expect(find.text('Nueva Contraseña'), findsOneWidget);
+      expect(find.text('Repite Contraseña'), findsOneWidget);
+      expect(find.text('GUARDAR'), findsOneWidget);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('password_reset_new_field')),
+        'abc',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('password_reset_repeat_field')),
+        'xyz',
+      );
+      await tester.tap(find.byKey(const ValueKey('password_reset_save_button')));
+      await tester.pump();
+
+      expect(
+        find.text('La contraseña debe contener al menos 8 caracteres.'),
+        findsOneWidget,
+      );
+      expect(find.text('Las contraseñas no coinciden'), findsOneWidget);
+      expect(savedPassword, isNull);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('password_reset_new_field')),
+        'Umbral2026',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('password_reset_repeat_field')),
+        'Umbral2026',
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('password_reset_save_button')));
+      await tester.pumpAndSettle();
+
+      expect(savedPassword, 'Umbral2026');
+      expect(tester.takeException(), isNull);
     });
   });
 }
