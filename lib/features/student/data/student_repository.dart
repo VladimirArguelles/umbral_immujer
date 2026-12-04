@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -808,8 +807,7 @@ class StudentRepository {
   /// Subir imagen de comprobante a Supabase Storage y registrar URL
   Future<String> uploadPaymentProof({
     required String surveyId,
-    File? imageFile,
-    Uint8List? imageBytes,
+    required Uint8List imageBytes,
     String fileExtension = 'jpg',
     bool isSuperAdmin = false,
   }) async {
@@ -825,22 +823,12 @@ class StudentRepository {
           '${surveyId}_${alumnoId}_${DateTime.now().millisecondsSinceEpoch}.$ext';
       final filePath = 'comprobantes/$fileName';
 
-      // Subir a Storage privado (Compatible con Web vía bytes o móvil vía File)
-      if (imageBytes != null) {
-        await _supabase.storage.from('comprobantes').uploadBinary(
-              filePath,
-              imageBytes,
-              fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
-            );
-      } else if (imageFile != null) {
-        await _supabase.storage.from('comprobantes').upload(
-              filePath,
-              imageFile,
-              fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
-            );
-      } else {
-        throw Exception('No se proporcionó imagen de comprobante.');
-      }
+      // Subir a Storage privado vía bytes (compatible con Web y móvil)
+      await _supabase.storage.from('comprobantes').uploadBinary(
+            filePath,
+            imageBytes,
+            fileOptions: const FileOptions(cacheControl: '3600', upsert: true),
+          );
 
       // Persistir la ruta relativa no-expirable y devolver URL firmada temporal
       await _supabase

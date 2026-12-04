@@ -650,263 +650,25 @@ class _GestionCursosPageState extends State<GestionCursosPage> {
 
   Future<void> _showGestionTemasDialog(Map<String, dynamic> curso) async {
     final cursoId = curso['id'] as String;
-    final cursoNombre = curso['nombre'] ?? 'Curso';
+    final cursoNombre = curso['nombre']?.toString() ?? 'Curso';
     final rawTemas = curso['temas'];
-    List<String> temasList = [];
-    if (rawTemas is List) {
-      temasList = rawTemas.map((e) => e.toString()).toList();
-    }
+    final initialTemas = rawTemas is List
+        ? rawTemas.map((e) => e.toString()).toList()
+        : <String>[];
 
-    final newTemaCtrl = TextEditingController();
-
-    await showDialog(
+    final updated = await showDialog<bool>(
       context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (context, setDialogState) {
-          return AlertDialog(
-            backgroundColor: AppTheme.surfaceContainerLow,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-            title: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.tertiary.withAlpha(30),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Symbols.topic, color: AppTheme.tertiary, size: 22),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Temas del Curso',
-                        style: GoogleFonts.plusJakartaSans(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: AppTheme.onSurface,
-                        ),
-                      ),
-                      Text(
-                        cursoNombre,
-                        style: const TextStyle(
-                          fontSize: 12,
-                          color: AppTheme.onSurfaceVariant,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            content: SizedBox(
-              width: double.maxFinite,
-              child: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // Campo para añadir nuevo tema
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: newTemaCtrl,
-                            style: const TextStyle(color: AppTheme.onSurface),
-                            decoration: const InputDecoration(
-                              labelText: 'Nuevo Tema / Práctica',
-                              hintText: 'Ej. Torta Selva Negra',
-                              prefixIcon: Icon(Symbols.add_task),
-                              isDense: true,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppTheme.tertiary,
-                            foregroundColor: Colors.black,
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          onPressed: () {
-                            final text = newTemaCtrl.text.trim();
-                            if (text.isNotEmpty) {
-                              setDialogState(() {
-                                temasList.add(text);
-                                newTemaCtrl.clear();
-                              });
-                            }
-                          },
-                          child: const Icon(Symbols.add, size: 20),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'Temario registrado (${temasList.length} temas):',
-                      style: GoogleFonts.plusJakartaSans(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 13,
-                        color: AppTheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (temasList.isEmpty)
-                      Container(
-                        padding: const EdgeInsets.all(20),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: AppTheme.surfaceContainer,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppTheme.outlineVariant),
-                        ),
-                        child: const Text(
-                          'No hay temas registrados aún. Escribe el primer tema arriba.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: AppTheme.outline, fontSize: 13),
-                        ),
-                      )
-                    else
-                      ReorderableListView.builder(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: temasList.length,
-                        // ignore: deprecated_member_use
-onReorder: (oldIndex, newIndex) {
-                          setDialogState(() {
-                            if (newIndex > oldIndex) newIndex -= 1;
-                            final item = temasList.removeAt(oldIndex);
-                            temasList.insert(newIndex, item);
-                          });
-                        },
-                        itemBuilder: (context, idx) {
-                          final tema = temasList[idx];
-                          return Container(
-                            key: ValueKey('$tema-$idx'),
-                            margin: const EdgeInsets.only(bottom: 6),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: AppTheme.surfaceContainer,
-                              borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppTheme.outlineVariant),
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  '${idx + 1}.',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    color: AppTheme.tertiary,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: Text(
-                                    tema,
-                                    maxLines: 3,
-                                    overflow: TextOverflow.ellipsis,
-                                    softWrap: true,
-                                    style: const TextStyle(
-                                      color: AppTheme.onSurface,
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Symbols.edit, size: 18, color: AppTheme.primary),
-                                  tooltip: 'Editar Tema',
-                                  onPressed: () async {
-                                    final editCtrl = TextEditingController(text: tema);
-                                    final edited = await showDialog<String>(
-                                      context: context,
-                                      builder: (c) => AlertDialog(
-                                        title: const Text('Editar Tema'),
-                                        content: TextField(
-                                          controller: editCtrl,
-                                          autofocus: true,
-                                        ),
-                                        actions: [
-                                          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
-                                          ElevatedButton(onPressed: () => Navigator.pop(c, editCtrl.text.trim()), child: const Text('Aceptar')),
-                                        ],
-                                      ),
-                                    );
-                                    if (edited != null && edited.isNotEmpty) {
-                                      setDialogState(() {
-                                        temasList[idx] = edited;
-                                      });
-                                    }
-                                  },
-                                ),
-                                IconButton(
-                                  icon: const Icon(Symbols.delete, size: 18, color: AppTheme.errorRed),
-                                  tooltip: 'Eliminar Tema',
-                                  onPressed: () {
-                                    setDialogState(() {
-                                      temasList.removeAt(idx);
-                                    });
-                                  },
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Cancelar'),
-              ),
-              ElevatedButton.icon(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppTheme.primary,
-                  foregroundColor: AppTheme.onPrimary,
-                ),
-                onPressed: () async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  try {
-                    await _supabase.from('cursos').update({
-                      'temas': temasList,
-                      'updated_at': DateTime.now().toIso8601String(),
-                    }).eq('id', cursoId);
-
-                    if (ctx.mounted) Navigator.pop(ctx);
-                    if (mounted) {
-                      messenger.showSnackBar(
-                        const SnackBar(content: Text('Temas del curso actualizados con éxito.')),
-                      );
-                      _loadData();
-                    }
-                  } catch (e) {
-                    if (mounted) {
-                      messenger.showSnackBar(
-                        SnackBar(
-                          content: Text(ErrorSanitizer.withContext('Error al guardar temas', e)),
-                          backgroundColor: AppTheme.errorRed,
-                        ),
-                      );
-                    }
-                  }
-                },
-                icon: const Icon(Symbols.check),
-                label: const Text('Guardar Temas'),
-              ),
-            ],
-          );
-        },
+      builder: (_) => _GestionTemasDialog(
+        supabase: _supabase,
+        cursoId: cursoId,
+        cursoNombre: cursoNombre,
+        initialTemas: initialTemas,
       ),
     );
+
+    if (updated == true && mounted) {
+      _loadData();
+    }
   }
 
   Future<void> _confirmDeleteCurso(Map<String, dynamic> curso) async {
@@ -1369,4 +1131,348 @@ onReorder: (oldIndex, newIndex) {
     ),
   );
 }
+}
+
+class _GestionTemasDialog extends StatefulWidget {
+  final SupabaseClient supabase;
+  final String cursoId;
+  final String cursoNombre;
+  final List<String> initialTemas;
+
+  const _GestionTemasDialog({
+    required this.supabase,
+    required this.cursoId,
+    required this.cursoNombre,
+    required this.initialTemas,
+  });
+
+  @override
+  State<_GestionTemasDialog> createState() => _GestionTemasDialogState();
+}
+
+class _GestionTemasDialogState extends State<_GestionTemasDialog> {
+  final TextEditingController _newTemaCtrl = TextEditingController();
+  late final List<String> _temasList;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _temasList = List<String>.from(widget.initialTemas);
+  }
+
+  @override
+  void dispose() {
+    _newTemaCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveTemas() async {
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _isSaving = true);
+    try {
+      await widget.supabase.from('cursos').update({
+        'temas': _temasList,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', widget.cursoId);
+
+      // Mantener sincronizada la tabla relacional temas_curso usada en reportes
+      try {
+        await widget.supabase
+            .from('temas_curso')
+            .delete()
+            .eq('curso_id', widget.cursoId);
+        if (_temasList.isNotEmpty) {
+          await widget.supabase.from('temas_curso').insert([
+            for (var i = 0; i < _temasList.length; i++)
+              {
+                'curso_id': widget.cursoId,
+                'titulo': _temasList[i],
+                'orden': i + 1,
+              },
+          ]);
+        }
+      } catch (_) {
+        // No bloquear el guardado principal si temas_curso no está disponible por política previa
+      }
+
+      if (!mounted) return;
+      Navigator.pop(context, true);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Temas del curso actualizados con éxito.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(ErrorSanitizer.withContext('Error al guardar temas', e)),
+          backgroundColor: AppTheme.errorRed,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppTheme.surfaceContainerLow,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      title: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: AppTheme.tertiary.withAlpha(30),
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: const Icon(Symbols.topic, color: AppTheme.tertiary, size: 22),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Temas del Curso',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: AppTheme.onSurface,
+                  ),
+                ),
+                Text(
+                  widget.cursoNombre,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppTheme.onSurfaceVariant,
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: double.maxFinite,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      controller: _newTemaCtrl,
+                      enabled: !_isSaving,
+                      style: const TextStyle(color: AppTheme.onSurface),
+                      decoration: const InputDecoration(
+                        labelText: 'Nuevo Tema / Práctica',
+                        hintText: 'Ej. Torta Selva Negra',
+                        prefixIcon: Icon(Symbols.add_task),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  ElevatedButton(
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: AppTheme.tertiary,
+                      foregroundColor: Colors.black,
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    onPressed: _isSaving
+                        ? null
+                        : () {
+                            final text = _newTemaCtrl.text.trim();
+                            if (text.isNotEmpty) {
+                              setState(() {
+                                _temasList.add(text);
+                                _newTemaCtrl.clear();
+                              });
+                            }
+                          },
+                    child: const Icon(Symbols.add, size: 20),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Text(
+                'Temario registrado (${_temasList.length} temas):',
+                style: GoogleFonts.plusJakartaSans(
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  color: AppTheme.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(height: 8),
+              if (_temasList.isEmpty)
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppTheme.surfaceContainer,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.outlineVariant),
+                  ),
+                  child: const Text(
+                    'No hay temas registrados aún. Escribe el primer tema arriba.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: AppTheme.outline, fontSize: 13),
+                  ),
+                )
+              else
+                ReorderableListView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: _temasList.length,
+                  // ignore: deprecated_member_use
+                  onReorder: (oldIndex, newIndex) {
+                    if (_isSaving) return;
+                    setState(() {
+                      if (newIndex > oldIndex) newIndex -= 1;
+                      final item = _temasList.removeAt(oldIndex);
+                      _temasList.insert(newIndex, item);
+                    });
+                  },
+                  itemBuilder: (context, idx) {
+                    final tema = _temasList[idx];
+                    return Container(
+                      key: ValueKey('$tema-$idx'),
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceContainer,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: AppTheme.outlineVariant),
+                      ),
+                      child: Row(
+                        children: [
+                          Text(
+                            '${idx + 1}.',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: AppTheme.tertiary,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              tema,
+                              maxLines: 3,
+                              overflow: TextOverflow.ellipsis,
+                              softWrap: true,
+                              style: const TextStyle(
+                                color: AppTheme.onSurface,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(Symbols.edit, size: 18, color: AppTheme.primary),
+                            tooltip: 'Editar Tema',
+                            onPressed: _isSaving
+                                ? null
+                                : () async {
+                                    final edited = await showDialog<String>(
+                                      context: context,
+                                      builder: (_) => _EditTemaPromptDialog(initialTema: tema),
+                                    );
+                                    if (!mounted) return;
+                                    if (edited != null && edited.isNotEmpty) {
+                                      setState(() {
+                                        _temasList[idx] = edited;
+                                      });
+                                    }
+                                  },
+                          ),
+                          IconButton(
+                            icon: const Icon(Symbols.delete, size: 18, color: AppTheme.errorRed),
+                            tooltip: 'Eliminar Tema',
+                            onPressed: _isSaving
+                                ? null
+                                : () {
+                                    setState(() {
+                                      _temasList.removeAt(idx);
+                                    });
+                                  },
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context, false),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton.icon(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppTheme.primary,
+            foregroundColor: AppTheme.onPrimary,
+          ),
+          onPressed: _isSaving ? null : _saveTemas,
+          icon: const Icon(Symbols.check),
+          label: Text(_isSaving ? 'Guardando...' : 'Guardar Temas'),
+        ),
+      ],
+    );
+  }
+}
+
+class _EditTemaPromptDialog extends StatefulWidget {
+  final String initialTema;
+
+  const _EditTemaPromptDialog({required this.initialTema});
+
+  @override
+  State<_EditTemaPromptDialog> createState() => _EditTemaPromptDialogState();
+}
+
+class _EditTemaPromptDialogState extends State<_EditTemaPromptDialog> {
+  late final TextEditingController _editCtrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _editCtrl = TextEditingController(text: widget.initialTema);
+  }
+
+  @override
+  void dispose() {
+    _editCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Editar Tema'),
+      content: TextField(
+        controller: _editCtrl,
+        autofocus: true,
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancelar'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, _editCtrl.text.trim()),
+          child: const Text('Aceptar'),
+        ),
+      ],
+    );
+  }
 }

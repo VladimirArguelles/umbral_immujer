@@ -87,7 +87,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     final query = _inputController.text.trim();
     if (query.isEmpty) {
       setState(() {
-        _errorMessage = 'Por favor ingresa tu correo electrónico o tu número de cédula.';
+        _errorMessage = 'Por favor ingresa tu correo electrónico registrado.';
       });
       return;
     }
@@ -294,7 +294,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
       mainAxisSize: MainAxisSize.min,
       children: [
         const Text(
-          'Ingresa el correo electrónico o la cédula con la que te registraste. Te enviaremos un correo a tu cuenta con las instrucciones y el código de recuperación.',
+          'Ingresa el correo electrónico con el que te registraste. Te enviaremos un correo a tu cuenta con las instrucciones y el código de recuperación.',
           style: TextStyle(
             color: AppTheme.onSurfaceVariant,
             fontSize: 13,
@@ -303,7 +303,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
         ),
         const SizedBox(height: 18),
         const Text(
-          'Correo electrónico o Cédula',
+          'Correo electrónico registrado',
           style: AuthFormStyles.labelStyle,
         ),
         const SizedBox(height: 6),
@@ -313,7 +313,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
           keyboardType: TextInputType.emailAddress,
           style: const TextStyle(color: AppTheme.onSurface),
           decoration: AuthFormStyles.inputDecoration(
-            hintText: 'ejemplo@gmail.com o V-12345678',
+            hintText: 'ejemplo@gmail.com',
             prefixIcon: Icons.alternate_email_rounded,
             suffixIcon: _inputController.text.isNotEmpty
                 ? IconButton(

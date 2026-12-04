@@ -431,7 +431,7 @@ class CoordinatorRepository {
       'nombre_completo': nombre.trim(),
       'cedula': cleanCedula,
       'telefono': telefono?.trim(),
-      'email': email?.trim(),
+      'correo': email?.trim(),
       'curso': courseName,
     }, onConflict: 'cedula').select('id').single();
 

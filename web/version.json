@@ -1,0 +1,7 @@
+{
+  "app_name": "UMBRAL",
+  "version": "0.1.11",
+  "build_number": 34,
+  "mandatory": false,
+  "notes": "Mejoras de seguridad, gestión y estabilidad."
+}

@@ -783,11 +783,18 @@ class AuthRepository {
 
     // Si el usuario ingresó cédula o identificador en vez de un correo
     if (!cleanInput.contains('@')) {
+      final hasSession = _supabase.auth.currentSession != null;
+      if (!hasSession) {
+        throw Exception(
+          'Por seguridad y privacidad, ingresa directamente el correo electrónico con el que te registraste.',
+        );
+      }
+
       final safeCleanInput = cleanInput.replaceAll(RegExp(r'[^0-9a-zA-Z\-_]'), '');
       final cleanCedula = cleanInput.replaceAll(RegExp(r'[^0-9a-zA-Z]'), '');
       final numericCedula = cleanInput.replaceAll(RegExp(r'[^0-9]'), '');
 
-      // 1. Buscar en perfiles
+      // 1. Buscar en perfiles (solo con sesión autenticada)
       try {
         final perfil = await _supabase
             .from('perfiles')
@@ -806,18 +813,18 @@ class AuthRepository {
         AppLogger.warning('No se pudo resolver cédula en perfiles: $e', tag: 'AUTH_RESET');
       }
 
-      // 2. Si no se halló en perfiles, buscar en alumnos
+      // 2. Si no se halló en perfiles, buscar en alumnos usando la columna real 'correo'
       if (!targetEmail.contains('@')) {
         try {
           final alumno = await _supabase
               .from('alumnos')
-              .select('email, correo')
+              .select('correo')
               .or('cedula.eq.$safeCleanInput,cedula.eq.$cleanCedula,cedula.eq.$numericCedula')
               .limit(1)
               .maybeSingle();
 
           if (alumno != null) {
-            final emailVal = alumno['email'] ?? alumno['correo'];
+            final emailVal = alumno['correo'];
             if (emailVal != null && emailVal.toString().trim().isNotEmpty) {
               targetEmail = emailVal.toString().trim();
             }
